@@ -1,5 +1,6 @@
 let cachedStudentFees = [];
 let cachedStudentTransactions = [];
+let activeStudentClassId = "";
 const MY_FEES_CACHE_PAGE = "my-fees";
 let feeAccessLoading = false;
 let feesRestoredFromCache = false;
@@ -38,6 +39,7 @@ function restoreCachedStudentFees() {
   const cached = window.studentPageCache?.readLast(MY_FEES_CACHE_PAGE);
   if (
     !cached?.data ||
+    cached.data.filterScope !== "active_defaults" ||
     !Array.isArray(cached.data.fees) ||
     !Array.isArray(cached.data.transactions) ||
     !cachedFeesMatchSession(cached.userId)
@@ -45,6 +47,7 @@ function restoreCachedStudentFees() {
 
   cachedStudentFees = cached.data.fees;
   cachedStudentTransactions = cached.data.transactions;
+  activeStudentClassId = String(cached.data.activeClassId || "");
   feesRestoredFromCache = true;
   setupFeeFilters();
   renderSelectedStudentFees();
@@ -68,7 +71,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     void loadStudentFees({ refresh: true });
   });
   ["filterAcademicYear", "filterClass", "filterTerm"].forEach((id) => {
-    document.getElementById(id)?.addEventListener("change", renderSelectedStudentFees);
+    document.getElementById(id)?.addEventListener("change", (event) => {
+      if (event.target) {
+        event.target.dataset.userSelected = "true";
+      }
+      renderSelectedStudentFees();
+    });
   });
   void loadStudentFees();
 });
@@ -91,13 +99,20 @@ async function loadStudentFees(options = {}) {
     }
 
     if (refresh) window.studentTransferHistoryIndex = null;
+    const { data: studentData } = await client
+      .from("students")
+      .select("class_id")
+      .eq("id", user.id)
+      .maybeSingle();
+    activeStudentClassId = studentData?.class_id ? String(studentData.class_id) : "";
+
     const historyIndex = await window.getStudentTransferHistoryIndex(client);
     const { data: fees, error: feesError } = await client
       .from("student_fees")
       .select(`
         id, currency_code, total_fees, total_paid, balance, status,
         fee_breakdown, created_at, class_id, academic_year_id, term_id,
-        academic_years ( id, year_label ), classes ( id, name ), terms ( id, name )
+        academic_years ( id, year_label, status ), classes ( id, name, status, is_archived ), terms ( id, name )
       `)
       .eq("student_id", user.id)
       .order("created_at", { ascending: false });
@@ -135,6 +150,8 @@ async function loadStudentFees(options = {}) {
     await window.studentPageCache?.write(MY_FEES_CACHE_PAGE, user.id, {
       fees: cachedStudentFees,
       transactions: cachedStudentTransactions,
+      activeClassId: activeStudentClassId,
+      filterScope: "active_defaults",
     });
     feesRestoredFromCache = true;
     renderSelectedStudentFees();
@@ -154,17 +171,47 @@ async function loadStudentFees(options = {}) {
   }
 }
 
+function isFeeEntityActive(entity, { checkArchived = false } = {}) {
+  if (!entity) return false;
+  if (checkArchived && entity.is_archived === true) return false;
+  return String(entity.status || "").trim().toLowerCase() === "active";
+}
+
 function setupFeeFilters() {
-  const selectedYear = document.getElementById("filterAcademicYear")?.value || "";
-  const selectedClass = document.getElementById("filterClass")?.value || "";
+  const yearSelect = document.getElementById("filterAcademicYear");
+  const classSelect = document.getElementById("filterClass");
   const years = new Map();
+  const activeYearIds = new Set();
   const classes = new Map();
+  const currentStudentClassIds = new Set();
+  const fallbackActiveClassIds = new Set();
+
   cachedStudentFees.forEach((fee) => {
-    if (fee.academic_years?.id) years.set(String(fee.academic_years.id), fee.academic_years.year_label || "Academic year");
-    if (fee.classes?.id) classes.set(String(fee.classes.id), fee.classes.name || "Class");
+    if (fee.academic_years?.id) {
+      const yearId = String(fee.academic_years.id);
+      years.set(yearId, fee.academic_years.year_label || "Academic year");
+      if (isFeeEntityActive(fee.academic_years)) activeYearIds.add(yearId);
+    }
+    if (fee.classes?.id) {
+      const classId = String(fee.classes.id);
+      classes.set(classId, fee.classes.name || "Class");
+      if (activeStudentClassId && classId === String(activeStudentClassId)) {
+        currentStudentClassIds.add(classId);
+      } else if (isFeeEntityActive(fee.classes, { checkArchived: true })) {
+        fallbackActiveClassIds.add(classId);
+      }
+    }
   });
-  fillFeeFilter(document.getElementById("filterAcademicYear"), "All Academic Years", years, selectedYear);
-  fillFeeFilter(document.getElementById("filterClass"), "All Classes", classes, selectedClass);
+
+  fillFeeFilter(yearSelect, "Academic Year", years, {
+    includeAllOption: false,
+    activeIds: activeYearIds,
+  });
+  fillFeeFilter(classSelect, "Class", classes, {
+    includeAllOption: false,
+    activeIds: currentStudentClassIds.size ? currentStudentClassIds : fallbackActiveClassIds,
+  });
+
   const termSelect = document.getElementById("filterTerm");
   if (termSelect) {
     const selectedTerm = termSelect.value;
@@ -173,25 +220,58 @@ function setupFeeFilters() {
   }
 }
 
-function fillFeeFilter(select, placeholder, values, selectedValue = "") {
+function fillFeeFilter(select, placeholder, values, optionsConfig = {}) {
   if (!select) return;
+  const { includeAllOption = true, activeIds = new Set() } = optionsConfig;
+  const selectedValue = select.value;
+  const hasUserSelected = select.dataset.userSelected === "true";
+  const options = window.buildUniqueFilterOptions?.(values) || [];
+
+  const isOptionActive = (option) => {
+    const ids = option.ids || [option.value];
+    return ids.some((id) => activeIds.has(String(id)));
+  };
+
+  options.sort((a, b) => {
+    const aActive = isOptionActive(a);
+    const bActive = isOptionActive(b);
+    if (aActive !== bActive) return aActive ? -1 : 1;
+    return String(a.label).localeCompare(String(b.label), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+  });
 
   select.replaceChildren();
-  const placeholderOption = document.createElement("option");
-  placeholderOption.value = "";
-  placeholderOption.textContent = placeholder;
-  select.appendChild(placeholderOption);
+  if (includeAllOption) {
+    const placeholderOption = document.createElement("option");
+    placeholderOption.value = "";
+    placeholderOption.textContent = placeholder;
+    select.appendChild(placeholderOption);
+  } else if (!options.length && placeholder) {
+    const emptyOption = document.createElement("option");
+    emptyOption.value = "";
+    emptyOption.textContent = placeholder;
+    select.appendChild(emptyOption);
+  }
 
-  const options = window.buildUniqueFilterOptions?.(values) || [];
-  options
-    .sort((a, b) => String(a.label).localeCompare(String(b.label), undefined, { numeric: true, sensitivity: "base" }))
-    .forEach(({ value, label }) => {
-      const option = document.createElement("option");
-      option.value = value;
-      option.textContent = label;
-      select.appendChild(option);
-    });
-  if (options.some((option) => option.value === selectedValue)) select.value = selectedValue;
+  options.forEach(({ value, label }) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    select.appendChild(option);
+  });
+
+  if (hasUserSelected && (selectedValue === "" ? includeAllOption : options.some((option) => option.value === selectedValue))) {
+    select.value = selectedValue;
+  } else if (!includeAllOption && options.length) {
+    const activeOption = options.find((option) => isOptionActive(option));
+    select.value = (activeOption || options[0]).value;
+  } else if (includeAllOption && options.some((option) => option.value === selectedValue)) {
+    select.value = selectedValue;
+  } else if (includeAllOption) {
+    select.value = "";
+  }
 }
 function renderFeesTable(fees, container) {
   let html = `

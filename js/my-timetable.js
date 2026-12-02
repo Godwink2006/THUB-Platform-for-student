@@ -46,9 +46,6 @@ function restoreCachedTimetable() {
   cachedTimetableData = { ...cached.data, studentId: cached.userId };
   timetableCacheRestored = true;
   renderTimetableData(cachedTimetableData);
-  document.body.classList.remove("timetable-access-checking");
-  const loading = document.getElementById("timetableAccessLoading");
-  if (loading) loading.hidden = true;
   return true;
 }
 
@@ -60,12 +57,6 @@ function setTimetableRefreshState(isRefreshing) {
   button.innerHTML = isRefreshing
     ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>'
     : '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
-}
-
-function showTimetableLoading() {
-  document.body.classList.add("timetable-access-checking");
-  const loading = document.getElementById("timetableAccessLoading");
-  if (loading) loading.hidden = false;
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -165,8 +156,10 @@ async function initMyTimetable(options = {}) {
         timetableCacheRestored = false;
         cachedTimetableData = null;
         allCurrentLessons = [];
-        document.getElementById("timetableCardsGrid")?.replaceChildren();
-        showTimetableLoading();
+        const grid = document.getElementById("timetableCardsGrid");
+        if (grid) {
+          grid.innerHTML = '<div class="loading-state"><i class="fa-solid fa-spinner fa-spin"></i><p>Loading schedule cards...</p></div>';
+        }
       }
 
       const scheduleLoaded = await loadStudentClassSchedule(
@@ -195,9 +188,6 @@ async function initMyTimetable(options = {}) {
     renderEmptyState(window.getSupabaseErrorMessage?.(err, "Failed to load timetable schedule."));
   } finally {
     timetableAccessLoading = false;
-    document.body.classList.remove("timetable-access-checking");
-    const loading = document.getElementById("timetableAccessLoading");
-    if (loading) loading.hidden = true;
     if (forceRefresh) setTimetableRefreshState(false);
   }
 }

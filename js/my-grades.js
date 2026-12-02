@@ -1,6 +1,7 @@
 let cachedStudentGrades = [];
 let cachedStudentGradeCreators = new Map();
 let studentTerms = [];
+let activeStudentClassId = "";
 const MY_GRADES_CACHE_PAGE = "my-grades";
 let gradesStudentId = null;
 let gradesLoading = false;
@@ -33,7 +34,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     "studentClassSelect",
     "studentSubjectSelect",
   ].forEach((id) => {
-    document.getElementById(id)?.addEventListener("change", renderSelectedStudentGrades);
+    document.getElementById(id)?.addEventListener("change", (event) => {
+      if (event.target) {
+        event.target.dataset.userSelected = "true";
+      }
+      renderSelectedStudentGrades();
+    });
   });
   void loadStudentGradeData();
 });
@@ -58,6 +64,7 @@ function restoreCachedStudentGrades() {
   const cached = window.studentPageCache?.readLast(MY_GRADES_CACHE_PAGE);
   if (
     !cached?.data ||
+    cached.data.filterScope !== "active_defaults" ||
     !Array.isArray(cached.data.grades) ||
     !Array.isArray(cached.data.terms) ||
     !Array.isArray(cached.data.creators) ||
@@ -68,6 +75,7 @@ function restoreCachedStudentGrades() {
   cachedStudentGrades = cached.data.grades;
   studentTerms = cached.data.terms;
   cachedStudentGradeCreators = new Map(cached.data.creators);
+  activeStudentClassId = String(cached.data.activeClassId || "");
   setupStudentGradeFilters();
   renderSelectedStudentGrades();
   return true;
@@ -104,6 +112,13 @@ async function loadStudentGradeData(options = {}) {
     gradesStudentId = user.id;
     if (refresh) window.studentTransferHistoryIndex = null;
 
+    const { data: studentData } = await client
+      .from("students")
+      .select("class_id")
+      .eq("id", user.id)
+      .maybeSingle();
+    activeStudentClassId = studentData?.class_id ? String(studentData.class_id) : "";
+
     const historyIndex = await window.getStudentTransferHistoryIndex(client);
     const historicalGradeIds = historyIndex?.recordIds?.grade || new Set();
 
@@ -127,10 +142,10 @@ async function loadStudentGradeData(options = {}) {
           subject_id,
           subjects ( id, name ),
           terms ( id, name, academic_year_id ),
-          academic_years ( id, year_label ),
+          academic_years ( id, year_label, status ),
           assessments ( id, name, maximum_marks ),
           assessment_categories ( id, name, marks ),
-          classes ( id, name )
+          classes ( id, name, status, is_archived )
         )
       `)
       .eq("student_id", user.id)
@@ -223,6 +238,8 @@ async function loadStudentGradeData(options = {}) {
       grades: cachedStudentGrades,
       terms: studentTerms,
       creators: [...cachedStudentGradeCreators.entries()],
+      activeClassId: activeStudentClassId,
+      filterScope: "active_defaults",
     });
     setupStudentGradeFilters();
     renderSelectedStudentGrades();
@@ -246,14 +263,49 @@ async function loadStudentGradeData(options = {}) {
   }
 }
 
+function isGradeEntityActive(entity, { checkArchived = false } = {}) {
+  if (!entity) return false;
+  if (checkArchived && entity.is_archived === true) return false;
+  return String(entity.status || "").trim().toLowerCase() === "active";
+}
+
+function getDefaultActiveSemester(records, selectedYear, selectedClass) {
+  const matchingRecords = (records || []).filter((record) => {
+    const grade = record.grades;
+    if (!grade) return false;
+    const yearMatches = !selectedYear || (window.filterSelectionMatches?.(selectedYear, grade.academic_year_id) ?? String(grade.academic_year_id) === selectedYear);
+    const classMatches = !selectedClass || (window.filterSelectionMatches?.(selectedClass, grade.class_id) ?? String(grade.class_id) === selectedClass);
+    return yearMatches && classMatches;
+  });
+
+  const candidates = matchingRecords.length ? matchingRecords : (records || []);
+  const sorted = [...candidates].sort((a, b) => {
+    const aTime = new Date(a.grades?.date_recorded || a.created_at || 0).getTime();
+    const bTime = new Date(b.grades?.date_recorded || b.created_at || 0).getTime();
+    return bTime - aTime;
+  });
+
+  for (const record of sorted) {
+    const grade = record.grades;
+    if (!grade) continue;
+    const matchedTerm = studentTerms.find((t) => String(t.id) === String(grade.term_id)) || getOneRelation(grade.terms);
+    const semester = getSemesterNumber(matchedTerm?.name);
+    if (semester === 1 || semester === 2) return String(semester);
+  }
+  return "1";
+}
+
 function setupStudentGradeFilters() {
   const yearSelect = document.getElementById("studentAcademicYearSelect");
   const assessmentSelect = document.getElementById("studentAssessmentSelect");
   const classSelect = document.getElementById("studentClassSelect");
   const subjectSelect = document.getElementById("studentSubjectSelect");
   const years = new Map();
+  const activeYearIds = new Set();
   const assessments = new Map();
   const classes = new Map();
+  const currentStudentClassIds = new Set();
+  const fallbackActiveClassIds = new Set();
   const subjects = new Map();
 
   cachedStudentGrades.forEach((record) => {
@@ -262,41 +314,85 @@ function setupStudentGradeFilters() {
     const assessment = getOneRelation(grade.assessments);
     const schoolClass = getOneRelation(grade.classes);
     const subject = getOneRelation(grade.subjects);
-    if (year?.id) years.set(String(year.id), year.year_label || "Academic year");
+    if (year?.id) {
+      const yearId = String(year.id);
+      years.set(yearId, year.year_label || "Academic year");
+      if (isGradeEntityActive(year)) activeYearIds.add(yearId);
+    }
     if (assessment?.id) assessments.set(String(assessment.id), assessment.name || "Assessment");
-    if (schoolClass?.id) classes.set(String(schoolClass.id), schoolClass.name || "Class");
+    if (schoolClass?.id) {
+      const classId = String(schoolClass.id);
+      classes.set(classId, schoolClass.name || "Class");
+      if (activeStudentClassId && classId === String(activeStudentClassId)) {
+        currentStudentClassIds.add(classId);
+      } else if (isGradeEntityActive(schoolClass, { checkArchived: true })) {
+        fallbackActiveClassIds.add(classId);
+      }
+    }
     if (subject?.id) subjects.set(String(subject.id), subject.name || "Subject");
   });
 
-  fillFilterSelect(yearSelect, "All Academic Years", years);
+  fillFilterSelect(yearSelect, "Academic Year", years, {
+    includeAllOption: false,
+    activeIds: activeYearIds,
+  });
   setAssessmentPeriodOptions(assessmentSelect, [...assessments.entries()].map(([id, name]) => ({ id, name })), "All Assessment Periods");
-  fillFilterSelect(classSelect, "All Classes", classes);
-  fillFilterSelect(subjectSelect, "All Subjects", subjects);
+  fillFilterSelect(classSelect, "Class", classes, {
+    includeAllOption: false,
+    activeIds: currentStudentClassIds.size ? currentStudentClassIds : fallbackActiveClassIds,
+  });
+  fillFilterSelect(subjectSelect, "All Subjects", subjects, { includeAllOption: true });
   const termSelect = document.getElementById("studentTermSelect");
   if (termSelect) {
     const selectedTerm = termSelect.value;
-    termSelect.innerHTML = '<option value="">All Semesters</option><option value="1">1st Semester</option><option value="2">2nd Semester</option>';
-    termSelect.value = selectedTerm;
+    const hasUserSelectedTerm = termSelect.dataset.userSelected === "true";
+    termSelect.innerHTML = '<option value="1">1st Semester</option><option value="2">2nd Semester</option>';
+    if (hasUserSelectedTerm && (selectedTerm === "1" || selectedTerm === "2")) {
+      termSelect.value = selectedTerm;
+    } else {
+      termSelect.value = getDefaultActiveSemester(
+        cachedStudentGrades,
+        yearSelect?.value || "",
+        classSelect?.value || "",
+      );
+    }
   }
 }
 
-function fillFilterSelect(select, placeholder, values, required = false) {
+function fillFilterSelect(select, placeholder, values, optionsConfig = {}) {
   if (!select) return;
+  const { includeAllOption = true, activeIds = new Set() } = optionsConfig;
   const selectedValue = select.value;
+  const hasUserSelected = select.dataset.userSelected === "true";
   const options = window.buildUniqueFilterOptions?.(values) || [];
 
-  select.replaceChildren();
-  const placeholderOption = document.createElement("option");
-  placeholderOption.value = "";
-  placeholderOption.textContent = placeholder;
-  select.appendChild(placeholderOption);
+  const isOptionActive = (option) => {
+    const ids = option.ids || [option.value];
+    return ids.some((id) => activeIds.has(String(id)));
+  };
 
-  options.sort((a, b) =>
-    String(a.label).localeCompare(String(b.label), undefined, {
+  options.sort((a, b) => {
+    const aActive = isOptionActive(a);
+    const bActive = isOptionActive(b);
+    if (aActive !== bActive) return aActive ? -1 : 1;
+    return String(a.label).localeCompare(String(b.label), undefined, {
       numeric: true,
       sensitivity: "base",
-    }),
-  );
+    });
+  });
+
+  select.replaceChildren();
+  if (includeAllOption) {
+    const placeholderOption = document.createElement("option");
+    placeholderOption.value = "";
+    placeholderOption.textContent = placeholder;
+    select.appendChild(placeholderOption);
+  } else if (!options.length && placeholder) {
+    const emptyOption = document.createElement("option");
+    emptyOption.value = "";
+    emptyOption.textContent = placeholder;
+    select.appendChild(emptyOption);
+  }
 
   options.forEach(({ value, label }) => {
     const option = document.createElement("option");
@@ -305,9 +401,15 @@ function fillFilterSelect(select, placeholder, values, required = false) {
     select.appendChild(option);
   });
 
-  select.required = required;
-  if (options.some((option) => option.value === selectedValue)) {
+  if (hasUserSelected && (selectedValue === "" ? includeAllOption : options.some((option) => option.value === selectedValue))) {
     select.value = selectedValue;
+  } else if (!includeAllOption && options.length) {
+    const activeOption = options.find((option) => isOptionActive(option));
+    select.value = (activeOption || options[0]).value;
+  } else if (includeAllOption && options.some((option) => option.value === selectedValue)) {
+    select.value = selectedValue;
+  } else if (includeAllOption) {
+    select.value = "";
   }
 }
 

@@ -32,7 +32,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   ["academicYearFilter", "termFilter", "classFilter", "subjectFilter", "periodFilter", "statusFilter"]
     .forEach((id) => {
       document.getElementById(id)?.addEventListener("change", (event) => {
-        if (id === "termFilter" && event.target) {
+        if (event.target) {
           event.target.dataset.userSelected = "true";
         }
         applyFiltersAndRender();
@@ -261,7 +261,7 @@ async function enrichAttendanceActiveMetadata(client, userId) {
     classIds.length
       ? client.from("classes").select("id, status").in("id", classIds)
       : Promise.resolve({ data: [] }),
-    client.from("profiles").select("class_id").eq("id", userId).maybeSingle(),
+    client.from("students").select("class_id").eq("id", userId).maybeSingle(),
   ]);
 
   const yearStatusMap = new Map();
@@ -376,11 +376,14 @@ function fillAttendanceFilter(select, placeholder, values, optionsConfig = {}) {
     select.appendChild(option);
   });
 
-  if (selectedValue && [...select.options].some((option) => option.value === selectedValue)) {
+  const hasUserSelected = select.dataset.userSelected === "true";
+  if (hasUserSelected && selectedValue && [...select.options].some((option) => option.value === selectedValue)) {
     select.value = selectedValue;
   } else if (!includeAllOption && options.length) {
     const activeOption = options.find((option) => isOptionActive(option));
     select.value = (activeOption || options[0]).value;
+  } else if (selectedValue && [...select.options].some((option) => option.value === selectedValue)) {
+    select.value = selectedValue;
   } else if (includeAllOption) {
     select.value = "all";
   }
@@ -397,7 +400,8 @@ function populateDropdownFilters(records) {
   const years = new Map();
   const activeYearIds = new Set();
   const classes = new Map();
-  const activeClassIds = new Set();
+  const currentStudentClassIds = new Set();
+  const fallbackActiveClassIds = new Set();
   const assessments = [];
 
   records.forEach((record) => {
@@ -415,11 +419,10 @@ function populateDropdownFilters(records) {
     if (attendance.class_id) {
       const classId = String(attendance.class_id);
       classes.set(classId, attendance.classes?.name || "Class");
-      if (
-        attendance.classes?.is_current_student_class ||
-        isAttendanceEntityActive(attendance.classes, { checkArchived: true })
-      ) {
-        activeClassIds.add(classId);
+      if (attendance.classes?.is_current_student_class) {
+        currentStudentClassIds.add(classId);
+      } else if (isAttendanceEntityActive(attendance.classes, { checkArchived: true })) {
+        fallbackActiveClassIds.add(classId);
       }
     }
     const assessmentId = attendance.assessment_id || attendance.assessments?.id;
@@ -433,6 +436,9 @@ function populateDropdownFilters(records) {
     includeAllOption: false,
     activeIds: activeYearIds,
   });
+  const activeClassIds = currentStudentClassIds.size
+    ? currentStudentClassIds
+    : fallbackActiveClassIds;
   fillAttendanceFilter(classFilter, "Class", classes, {
     includeAllOption: false,
     activeIds: activeClassIds,
