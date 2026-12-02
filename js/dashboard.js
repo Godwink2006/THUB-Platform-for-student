@@ -64,7 +64,12 @@ async function loadStudentDashboard(options = {}) {
     if (!user) return window.forceLogout?.();
 
     let cached = window.studentPageCache?.read(DASHBOARD_CACHE_PAGE, user.id);
-    if (cached && cached.data.attendance && cached.data.announcements && !refresh) {
+    if (
+      cached &&
+      cached.data.attendance?.scope === "active_year" &&
+      cached.data.announcements &&
+      !refresh
+    ) {
       const { data: accessProfile, error: accessProfileError } = await client
         .from("profiles")
         .select("role, status, school_id")
@@ -114,7 +119,7 @@ async function loadStudentDashboard(options = {}) {
         photoUrl: profile.photo_url || "",
       },
       schoolId: profile.school_id || "",
-      attendance: cached?.data?.attendance || null,
+      attendance: cached?.data?.attendance?.scope === "active_year" ? cached.data.attendance : null,
       announcements: cached?.data?.announcements || null,
     };
     renderDashboardData(dashboardData);
@@ -181,10 +186,19 @@ async function loadStudentAttendanceSummary(client, studentId) {
   if (attendanceIds.length) {
     const { data: sessions, error: sessionsError } = await client
       .from("attendance")
-      .select("id")
+      .select("id, academic_year_id, academic_years ( id, status )")
       .in("id", attendanceIds);
     if (sessionsError) throw sessionsError;
-    validAttendanceIds = new Set((sessions || []).map((session) => String(session.id)));
+    validAttendanceIds = new Set(
+      (sessions || [])
+        .filter((session) => {
+          const academicYear = Array.isArray(session.academic_years)
+            ? session.academic_years[0] ?? null
+            : session.academic_years ?? null;
+          return String(academicYear?.status || "").trim().toLowerCase() === "active";
+        })
+        .map((session) => String(session.id)),
+    );
   }
 
   const validRecords = currentRecords.filter((record) => validAttendanceIds.has(String(record.attendance_id)));
@@ -192,9 +206,9 @@ async function loadStudentAttendanceSummary(client, studentId) {
   const rate = validRecords.length ? Math.round((present / validRecords.length) * 100) : 0;
   const detail = validRecords.length
     ? `${present} present out of ${validRecords.length} recorded ${validRecords.length === 1 ? "class" : "classes"}`
-    : "No attendance records yet";
+    : "No active year attendance records yet";
 
-  const attendance = { rate, detail };
+  const attendance = { rate, detail, scope: "active_year" };
   setStudentAttendanceSummary(rate, detail);
   return attendance;
 }

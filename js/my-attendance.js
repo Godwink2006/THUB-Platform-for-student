@@ -30,7 +30,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     void loadStudentAttendanceData({ refresh: true });
   });
   ["academicYearFilter", "termFilter", "classFilter", "subjectFilter", "periodFilter", "statusFilter"]
-    .forEach((id) => document.getElementById(id)?.addEventListener("change", applyFiltersAndRender));
+    .forEach((id) => {
+      document.getElementById(id)?.addEventListener("change", (event) => {
+        if (id === "termFilter" && event.target) {
+          event.target.dataset.userSelected = "true";
+        }
+        applyFiltersAndRender();
+      });
+    });
   void loadStudentAttendanceData();
 });
 
@@ -54,6 +61,7 @@ function restoreCachedAttendance() {
   const cached = window.studentPageCache?.readLast(MY_ATTENDANCE_CACHE_PAGE);
   if (
     !cached?.data ||
+    cached.data.filterScope !== "active_defaults" ||
     !Array.isArray(cached.data.records) ||
     !cachedAttendanceMatchesSession(cached.userId)
   ) return false;
@@ -96,6 +104,7 @@ async function loadStudentAttendanceData(options = {}) {
     await fetchStudentAttendanceRecords(user.id, historyIndex, client);
     await window.studentPageCache?.write(MY_ATTENDANCE_CACHE_PAGE, user.id, {
       records: allAttendanceRecords,
+      filterScope: "active_defaults",
     });
     populateDropdownFilters(allAttendanceRecords);
     applyFiltersAndRender();
@@ -234,31 +243,147 @@ async function fetchStudentAttendanceRecords(userId, historyIndex, client) {
     },
   }));
 
+  await enrichAttendanceActiveMetadata(client, userId);
 }
 
-function fillAttendanceFilter(select, placeholder, values) {
+async function enrichAttendanceActiveMetadata(client, userId) {
+  const yearIds = [
+    ...new Set(allAttendanceRecords.map((r) => r.attendance?.academic_year_id).filter(Boolean).map(String)),
+  ];
+  const classIds = [
+    ...new Set(allAttendanceRecords.map((r) => r.attendance?.class_id).filter(Boolean).map(String)),
+  ];
+
+  const [yearsRes, classesRes, profileRes] = await Promise.allSettled([
+    yearIds.length
+      ? client.from("academic_years").select("id, status").in("id", yearIds)
+      : Promise.resolve({ data: [] }),
+    classIds.length
+      ? client.from("classes").select("id, status").in("id", classIds)
+      : Promise.resolve({ data: [] }),
+    client.from("profiles").select("class_id").eq("id", userId).maybeSingle(),
+  ]);
+
+  const yearStatusMap = new Map();
+  if (yearsRes.status === "fulfilled" && !yearsRes.value?.error) {
+    for (const row of yearsRes.value.data || []) {
+      yearStatusMap.set(String(row.id), row.status);
+    }
+  }
+
+  const classStatusMap = new Map();
+  if (classesRes.status === "fulfilled" && !classesRes.value?.error) {
+    for (const row of classesRes.value.data || []) {
+      classStatusMap.set(String(row.id), row.status);
+    }
+  }
+
+  const currentClassId =
+    profileRes.status === "fulfilled" && !profileRes.value?.error && profileRes.value?.data?.class_id
+      ? String(profileRes.value.data.class_id)
+      : "";
+
+  allAttendanceRecords = allAttendanceRecords.map((record) => {
+    const attendance = record.attendance;
+    const yearId = attendance.academic_year_id ? String(attendance.academic_year_id) : "";
+    const classId = attendance.class_id ? String(attendance.class_id) : "";
+    return {
+      ...record,
+      attendance: {
+        ...attendance,
+        academic_years: attendance.academic_years
+          ? { ...attendance.academic_years, status: yearStatusMap.get(yearId) ?? attendance.academic_years.status }
+          : attendance.academic_years,
+        classes: attendance.classes
+          ? {
+              ...attendance.classes,
+              status: classStatusMap.get(classId) ?? attendance.classes.status,
+              is_current_student_class: Boolean(currentClassId && classId === currentClassId),
+            }
+          : attendance.classes,
+      },
+    };
+  });
+}
+
+function isAttendanceEntityActive(entity, { checkArchived = false } = {}) {
+  if (!entity) return false;
+  if (checkArchived && entity.is_archived === true) return false;
+  return String(entity.status || "").trim().toLowerCase() === "active";
+}
+
+function getDefaultActiveSemester(records, selectedYear, selectedClass) {
+  const matchingRecords = (records || []).filter((record) => {
+    const attendance = record.attendance;
+    if (!attendance) return false;
+    const yearMatches = !selectedYear || (window.filterSelectionMatches?.(selectedYear, attendance.academic_year_id, ["all"]) ?? String(attendance.academic_year_id) === selectedYear);
+    const classMatches = !selectedClass || (window.filterSelectionMatches?.(selectedClass, attendance.class_id, ["all"]) ?? String(attendance.class_id) === selectedClass);
+    return yearMatches && classMatches;
+  });
+
+  const candidates = matchingRecords.length ? matchingRecords : (records || []);
+  const sorted = [...candidates].sort((a, b) => {
+    const aTime = new Date(a.attendance?.date || a.created_at || 0).getTime();
+    const bTime = new Date(b.attendance?.date || b.created_at || 0).getTime();
+    return bTime - aTime;
+  });
+
+  for (const record of sorted) {
+    const semester = getSemesterNumber(record.attendance?.terms?.name);
+    if (semester === 1 || semester === 2) return String(semester);
+  }
+  return "1";
+}
+
+function fillAttendanceFilter(select, placeholder, values, optionsConfig = {}) {
   if (!select) return;
+  const { includeAllOption = true, activeIds = new Set() } = optionsConfig;
   const selectedValue = select.value;
   const options = window.buildUniqueFilterOptions?.(values) || [];
 
-  select.replaceChildren();
-  const placeholderOption = document.createElement("option");
-  placeholderOption.value = "all";
-  placeholderOption.textContent = placeholder;
-  select.appendChild(placeholderOption);
+  const isOptionActive = (option) => {
+    const ids = option.ids || [option.value];
+    return ids.some((id) => activeIds.has(String(id)));
+  };
 
-  options
-    .sort((a, b) => String(a.label).localeCompare(String(b.label), undefined, {
+  options.sort((a, b) => {
+    const aActive = isOptionActive(a);
+    const bActive = isOptionActive(b);
+    if (aActive !== bActive) return aActive ? -1 : 1;
+    return String(a.label).localeCompare(String(b.label), undefined, {
       numeric: true,
       sensitivity: "base",
-    }))
-    .forEach(({ value, label }) => {
-      const option = document.createElement("option");
-      option.value = value;
-      option.textContent = label;
-      select.appendChild(option);
     });
-  if (options.some((option) => option.value === selectedValue)) select.value = selectedValue;
+  });
+
+  select.replaceChildren();
+  if (includeAllOption) {
+    const placeholderOption = document.createElement("option");
+    placeholderOption.value = "all";
+    placeholderOption.textContent = placeholder;
+    select.appendChild(placeholderOption);
+  } else if (!options.length && placeholder) {
+    const emptyOption = document.createElement("option");
+    emptyOption.value = "";
+    emptyOption.textContent = placeholder;
+    select.appendChild(emptyOption);
+  }
+
+  options.forEach(({ value, label }) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    select.appendChild(option);
+  });
+
+  if (selectedValue && [...select.options].some((option) => option.value === selectedValue)) {
+    select.value = selectedValue;
+  } else if (!includeAllOption && options.length) {
+    const activeOption = options.find((option) => isOptionActive(option));
+    select.value = (activeOption || options[0]).value;
+  } else if (includeAllOption) {
+    select.value = "all";
+  }
 }
 
 function populateDropdownFilters(records) {
@@ -270,7 +395,9 @@ function populateDropdownFilters(records) {
 
   const subjects = new Map();
   const years = new Map();
+  const activeYearIds = new Set();
   const classes = new Map();
+  const activeClassIds = new Set();
   const assessments = [];
 
   records.forEach((record) => {
@@ -279,10 +406,21 @@ function populateDropdownFilters(records) {
       subjects.set(String(attendance.subject_id), attendance.subjects?.name || "Subject");
     }
     if (attendance.academic_year_id) {
-      years.set(String(attendance.academic_year_id), attendance.academic_years?.year_label || "Academic year");
+      const yearId = String(attendance.academic_year_id);
+      years.set(yearId, attendance.academic_years?.year_label || "Academic year");
+      if (isAttendanceEntityActive(attendance.academic_years)) {
+        activeYearIds.add(yearId);
+      }
     }
     if (attendance.class_id) {
-      classes.set(String(attendance.class_id), attendance.classes?.name || "Class");
+      const classId = String(attendance.class_id);
+      classes.set(classId, attendance.classes?.name || "Class");
+      if (
+        attendance.classes?.is_current_student_class ||
+        isAttendanceEntityActive(attendance.classes, { checkArchived: true })
+      ) {
+        activeClassIds.add(classId);
+      }
     }
     const assessmentId = attendance.assessment_id || attendance.assessments?.id;
     if (assessmentId && attendance.assessments?.name) {
@@ -290,9 +428,15 @@ function populateDropdownFilters(records) {
     }
   });
 
-  fillAttendanceFilter(subjectFilter, "All Subjects", subjects);
-  fillAttendanceFilter(yearFilter, "All Academic Years", years);
-  fillAttendanceFilter(classFilter, "All Classes", classes);
+  fillAttendanceFilter(subjectFilter, "All Subjects", subjects, { includeAllOption: true });
+  fillAttendanceFilter(yearFilter, "Academic Year", years, {
+    includeAllOption: false,
+    activeIds: activeYearIds,
+  });
+  fillAttendanceFilter(classFilter, "Class", classes, {
+    includeAllOption: false,
+    activeIds: activeClassIds,
+  });
   setAssessmentPeriodOptions(
     periodFilter,
     assessments,
@@ -302,11 +446,19 @@ function populateDropdownFilters(records) {
 
   if (termFilter) {
     const selectedTerm = termFilter.value;
+    const hasUserSelectedTerm = termFilter.dataset.userSelected === "true";
     termFilter.innerHTML = `
-      <option value="all">All Semesters</option>
       <option value="1">1st Semester</option>
       <option value="2">2nd Semester</option>`;
-    termFilter.value = selectedTerm;
+    if (hasUserSelectedTerm && (selectedTerm === "1" || selectedTerm === "2")) {
+      termFilter.value = selectedTerm;
+    } else {
+      termFilter.value = getDefaultActiveSemester(
+        records,
+        yearFilter?.value || "",
+        classFilter?.value || "",
+      );
+    }
   }
 }
 
@@ -410,9 +562,9 @@ function renderSubjectCards(records) {
 }
 
 function applyFiltersAndRender() {
-  const selectedYear = document.getElementById("academicYearFilter")?.value || "all";
-  const selectedSemester = document.getElementById("termFilter")?.value || "all";
-  const selectedClass = document.getElementById("classFilter")?.value || "all";
+  const selectedYear = document.getElementById("academicYearFilter")?.value || "";
+  const selectedSemester = document.getElementById("termFilter")?.value || "1";
+  const selectedClass = document.getElementById("classFilter")?.value || "";
   const selectedSubject = document.getElementById("subjectFilter")?.value || "all";
   const selectedPeriod = document.getElementById("periodFilter")?.value || "all";
   const selectedStatus = document.getElementById("statusFilter")?.value || "all";
@@ -422,9 +574,9 @@ function applyFiltersAndRender() {
     const attendance = record.attendance;
     const status = String(record.status || "").toLowerCase();
     return (
-      (window.filterSelectionMatches?.(selectedYear, attendance.academic_year_id) ?? (selectedYear === "all" || String(attendance.academic_year_id) === selectedYear)) &&
-      (selectedSemester === "all" || getSemesterNumber(attendance.terms?.name) === Number(selectedSemester)) &&
-      (window.filterSelectionMatches?.(selectedClass, attendance.class_id) ?? (selectedClass === "all" || String(attendance.class_id) === selectedClass)) &&
+      (window.filterSelectionMatches?.(selectedYear, attendance.academic_year_id, ["all"]) ?? (Boolean(selectedYear) && String(attendance.academic_year_id) === selectedYear)) &&
+      (getSemesterNumber(attendance.terms?.name) === Number(selectedSemester)) &&
+      (window.filterSelectionMatches?.(selectedClass, attendance.class_id, ["all"]) ?? (Boolean(selectedClass) && String(attendance.class_id) === selectedClass)) &&
       (window.filterSelectionMatches?.(selectedSubject, attendance.subject_id) ?? (selectedSubject === "all" || String(attendance.subject_id) === selectedSubject)) &&
       (selectedPeriod === "all" || selectedAssessmentIds.includes(String(attendance.assessment_id || attendance.assessments?.id))) &&
       (selectedStatus === "all" || status === selectedStatus.toLowerCase())
