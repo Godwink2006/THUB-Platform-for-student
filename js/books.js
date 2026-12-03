@@ -191,7 +191,7 @@ async function initializeBooksPage(options = {}) {
 
   try {
     if (!window.supabaseClient) throw new Error("The database client is unavailable.");
-    const authCtx = await window.getAuthContext?.(refresh);
+    const authCtx = await window.getAuthContext?.(forceCatalogRefresh);
     if (authCtx?.authError) throw authCtx.authError;
     const authUser = authCtx?.user || null;
     if (!authUser?.id) {
