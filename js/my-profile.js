@@ -113,11 +113,12 @@ function populateCachedMyProfile() {
 function setProfileEditAccessPending() {
   const section = document.getElementById("profileInformationSection");
   section?.classList.add("profile-permission-pending");
-  ["fullName", "emailAddress", "phoneNumber", "myProfilePhoto", "resetProfileInfo", "saveProfileInfo"]
+  ["fullName", "emailAddress", "phoneNumber", "myProfilePhoto", "deleteProfilePhotoBtn", "resetProfileInfo", "saveProfileInfo"]
     .forEach((id) => {
       const field = document.getElementById(id);
       if (field) field.disabled = true;
     });
+  updateDeletePhotoButtonState();
 }
 
 function setProfileEditability(canEdit) {
@@ -129,13 +130,27 @@ function setProfileEditability(canEdit) {
   section?.classList.toggle("profile-information-editable", canEdit);
   section?.classList.toggle("graduated-profile-readonly", !canEdit);
 
-  ["fullName", "emailAddress", "phoneNumber", "myProfilePhoto", "resetProfileInfo", "saveProfileInfo"]
+  ["fullName", "emailAddress", "phoneNumber", "myProfilePhoto", "deleteProfilePhotoBtn", "resetProfileInfo", "saveProfileInfo"]
     .forEach((id) => {
       const field = document.getElementById(id);
       if (field) field.disabled = !canEdit;
     });
   if (saveButton) saveButton.style.display = canEdit ? "flex" : "none";
+  updateDeletePhotoButtonState();
   if (canEdit) checkProfileChanges();
+}
+
+function updateDeletePhotoButtonState() {
+  const deleteBtn = document.getElementById("deleteProfilePhotoBtn");
+  if (!deleteBtn) return;
+  const fileInput = document.getElementById("myProfilePhoto");
+  const hasPendingFile = Boolean(fileInput?.files?.length);
+  const hasSavedPhoto = Boolean(
+    currentProfileData?.photoUrl && currentProfileData.photoUrl !== DEFAULT_AVATAR,
+  );
+  const canDelete = myProfileEditability && (hasPendingFile || hasSavedPhoto);
+  deleteBtn.hidden = !canDelete;
+  deleteBtn.disabled = !canDelete;
 }
 
 async function saveMyProfileCache(userId) {
@@ -247,6 +262,7 @@ function populateProfileForm(data) {
   document.getElementById("emailAddress").value = data.email;
   document.getElementById("phoneNumber").value = data.phone;
   document.getElementById("profileAvatar").src = data.photoUrl;
+  updateDeletePhotoButtonState();
 }
 
 function compressImageToBlob(file, maxWidth = 800, quality = 0.7) {
@@ -420,6 +436,7 @@ async function handleUpdateProfile(event) {
     await loadMyProfile({ refresh: true, showProgress: false });
 
     if (fileInput) fileInput.value = "";
+    updateDeletePhotoButtonState();
     checkProfileChanges();
   } catch (err) {
     if (uploadedAvatarPath) {
@@ -501,8 +518,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     profileForm.addEventListener("reset", (e) => {
       e.preventDefault();
-      if (currentProfileData) populateProfileForm(currentProfileData);
       if (fileInput) fileInput.value = "";
+      if (currentProfileData) populateProfileForm(currentProfileData);
+      updateDeletePhotoButtonState();
     });
   }
 
@@ -521,8 +539,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         };
         reader.readAsDataURL(file);
       }
+      updateDeletePhotoButtonState();
     });
   }
+
+  document
+    .getElementById("deleteProfilePhotoBtn")
+    ?.addEventListener("click", handleDeleteProfilePhoto);
 
   document
     .getElementById("fullName")
@@ -537,6 +560,96 @@ document.addEventListener("DOMContentLoaded", async () => {
     .getElementById("myProfilePhoto")
     ?.addEventListener("change", checkProfileChanges);
 });
+
+function extractAvatarStoragePath(photoUrl) {
+  const rawUrl = String(photoUrl || "").split("?")[0];
+  const marker = "/storage/v1/object/public/avatars/";
+  const idx = rawUrl.indexOf(marker);
+  if (idx === -1) return "";
+  return decodeURIComponent(rawUrl.slice(idx + marker.length));
+}
+
+async function handleDeleteProfilePhoto() {
+  if (myProfileDetailsReadOnly) {
+    showToast("Graduated or transferred students cannot edit profile information.", "error");
+    return;
+  }
+
+  const fileInput = document.getElementById("myProfilePhoto");
+  const avatarImg = document.getElementById("profileAvatar");
+  const deleteBtn = document.getElementById("deleteProfilePhotoBtn");
+
+  if (fileInput?.files?.length) {
+    fileInput.value = "";
+    if (avatarImg) {
+      avatarImg.src = currentProfileData?.photoUrl || DEFAULT_AVATAR;
+    }
+    updateDeletePhotoButtonState();
+    checkProfileChanges();
+    showToast("Selected photo cleared.", "info");
+    return;
+  }
+
+  const existingPhotoUrl = currentProfileData?.photoUrl;
+  if (!existingPhotoUrl || existingPhotoUrl === DEFAULT_AVATAR) {
+    updateDeletePhotoButtonState();
+    return;
+  }
+
+  if (deleteBtn) {
+    deleteBtn.disabled = true;
+    deleteBtn.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Deleting...';
+  }
+
+  try {
+    const authCtx = await window.getAuthContext?.();
+    const user = authCtx?.user || null;
+    if (!user) {
+      showMyProfileError({ status: 401 }, "profile");
+      return;
+    }
+
+    const { data: updatedProfile, error: updateError } = await supabaseClient
+      .from("profiles")
+      .update({ photo_url: null })
+      .eq("id", user.id)
+      .select("id");
+
+    if (updateError) throw updateError;
+    if (!updatedProfile || updatedProfile.length === 0) {
+      const noProfileRowError = new Error("Profile update returned no rows.");
+      noProfileRowError.code = "42501";
+      throw noProfileRowError;
+    }
+
+    const oldStoragePath = extractAvatarStoragePath(existingPhotoUrl);
+    if (oldStoragePath) {
+      const { error: storageError } = await supabaseClient.storage
+        .from("avatars")
+        .remove([oldStoragePath]);
+      if (storageError) {
+        console.warn("Could not remove old avatar file from storage:", storageError);
+      }
+    }
+
+    if (currentProfileData) {
+      currentProfileData.photoUrl = DEFAULT_AVATAR;
+    }
+    if (avatarImg) avatarImg.src = DEFAULT_AVATAR;
+    if (fileInput) fileInput.value = "";
+    window.clearAuthContext?.();
+    await saveMyProfileCache(user.id);
+    showToast("Profile photo deleted.", "success");
+  } catch (err) {
+    showMyProfileError(err, "profile");
+  } finally {
+    if (deleteBtn) {
+      deleteBtn.innerHTML = '<i class="bx bx-trash"></i> Delete Photo';
+    }
+    updateDeletePhotoButtonState();
+    checkProfileChanges();
+  }
+}
 
 async function handleChangePassword(event) {
   if (event) event.preventDefault();
