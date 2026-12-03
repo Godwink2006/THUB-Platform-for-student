@@ -111,9 +111,12 @@ const supabaseClient = window.supabase.createClient(
 );
 
 window.supabaseClient = supabaseClient;
-
-supabaseClient.auth.onAuthStateChange(() => {
+window.clearSupabaseReadCache = function () {
     supabaseCacheGeneration += 1;
     supabaseReadCache.clear();
     supabaseReadInflight.clear();
+};
+
+supabaseClient.auth.onAuthStateChange(() => {
+    window.clearSupabaseReadCache();
 });

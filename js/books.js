@@ -191,15 +191,16 @@ async function initializeBooksPage(options = {}) {
 
   try {
     if (!window.supabaseClient) throw new Error("The database client is unavailable.");
-    const { data: authData, error: authError } = await window.supabaseClient.auth.getUser();
-    if (authError) throw authError;
-    if (!authData?.user?.id) {
+    const authCtx = await window.getAuthContext?.(refresh);
+    if (authCtx?.authError) throw authCtx.authError;
+    const authUser = authCtx?.user || null;
+    if (!authUser?.id) {
       const error = new Error("Your session has expired.");
       error.status = 401;
       throw error;
     }
 
-    matchingCachedCatalog = booksCacheRestored && cachedStudentId === authData.user.id;
+    matchingCachedCatalog = booksCacheRestored && cachedStudentId === authUser.id;
     if (booksCacheRestored && !matchingCachedCatalog) {
       allCatalogBooks = [];
       booksOffset = 0;
@@ -208,13 +209,9 @@ async function initializeBooksPage(options = {}) {
       showBooksCatalogLoading();
     }
 
-    const { data: profile, error: profileError } = await window.supabaseClient
-      .from("profiles")
-      .select("role, school_id")
-      .eq("id", authData.user.id)
-      .single();
-    if (profileError) throw profileError;
-    booksStudentId = authData.user.id;
+    if (authCtx?.profileError) throw authCtx.profileError;
+    const profile = authCtx?.profile;
+    booksStudentId = authUser.id;
     booksSchoolId = profile?.school_id || "";
     matchingCachedCatalog = matchingCachedCatalog && cachedSchoolId === booksSchoolId;
     if (booksCacheRestored && !matchingCachedCatalog) {
@@ -224,7 +221,7 @@ async function initializeBooksPage(options = {}) {
       booksCacheRestored = false;
       showBooksCatalogLoading();
     }
-    booksCacheKey = `${BOOKS_CACHE_PREFIX}${authData.user.id}:${booksSchoolId || "no-school"}`;
+    booksCacheKey = `${BOOKS_CACHE_PREFIX}${authUser.id}:${booksSchoolId || "no-school"}`;
 
     if (String(profile?.role || "").trim().toLowerCase() !== "student") {
       throw new Error("The library catalog is available to student accounts only.");
@@ -233,7 +230,7 @@ async function initializeBooksPage(options = {}) {
     let enrollmentQuery = window.supabaseClient
       .from("student_enrollments")
       .select("enrollment_status")
-      .eq("student_id", authData.user.id);
+      .eq("student_id", authUser.id);
     if (booksSchoolId) enrollmentQuery = enrollmentQuery.eq("school_id", booksSchoolId);
 
     const { data: enrollments, error: enrollmentError } = await enrollmentQuery;

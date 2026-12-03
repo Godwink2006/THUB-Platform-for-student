@@ -129,8 +129,9 @@ async function loadSettingsSchoolHeader(options = {}) {
 
   try {
     const client = window.supabaseClient;
-    const { data: { user }, error: authError } = await client.auth.getUser();
-    if (authError) throw authError;
+    const authCtx = await window.getAuthContext?.(refresh);
+    if (authCtx?.authError) throw authCtx.authError;
+    const user = authCtx?.user || null;
     if (!user) {
       window.studentPageCache?.clearLast(SETTINGS_CACHE_PAGE);
       renderSettingsSchoolHeader();
@@ -143,12 +144,8 @@ async function loadSettingsSchoolHeader(options = {}) {
       return;
     }
 
-    const { data: profile, error: profileError } = await client
-      .from("profiles")
-      .select("school_id")
-      .eq("id", user.id)
-      .single();
-    if (profileError) throw profileError;
+    if (authCtx?.profileError) throw authCtx.profileError;
+    const profile = authCtx?.profile;
     if (!profile?.school_id) {
       renderSettingsSchoolHeader();
       return;
@@ -319,7 +316,23 @@ async function initPushNotificationSetup() {
           };
 
           const { error } = await saveSubscription(subscription);
-          if (error) throw error;
+          if (error) {
+            const isRlsOrConflict =
+              error.code === "42501" ||
+              error.code === "23505" ||
+              /row-level security|violates row-level security/i.test(String(error.message || ""));
+            if (!isRlsOrConflict) throw error;
+
+            // If an old user's endpoint remained in this browser, rotate the browser
+            // subscription so the current user gets a fresh endpoint they own.
+            await subscription.unsubscribe();
+            subscription = await registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: base64UrlToUint8Array(window.T_HUB_VAPID_PUBLIC_KEY),
+            });
+            const { error: retryError } = await saveSubscription(subscription);
+            if (retryError) throw retryError;
+          }
 
           isEnabled = true;
           statusOverride = { message: "Push notifications are on for this device.", state: "success" };
@@ -441,6 +454,8 @@ async function clearCurrentBrowserData() {
   confirmButton.textContent = "Logging out…";
   if (cancelButton) cancelButton.disabled = true;
 
+  await window.clearDevicePushSubscription?.();
+  window.clearAuthContext?.();
   await window.studentPageCache?.clearAll();
 
   try {

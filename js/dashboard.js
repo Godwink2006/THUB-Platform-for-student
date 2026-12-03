@@ -56,56 +56,31 @@ async function loadStudentDashboard(options = {}) {
 
   try {
     const client = window.supabaseClient;
-    const {
-      data: { user },
-      error: authError,
-    } = await client.auth.getUser();
-    if (authError) throw authError;
+    const authCtx = await window.getAuthContext?.(refresh);
+    const user = authCtx?.user || null;
+    if (authCtx?.authError) throw authCtx.authError;
     if (!user) return window.forceLogout?.();
 
-    let cached = window.studentPageCache?.read(DASHBOARD_CACHE_PAGE, user.id);
-    if (
-      cached &&
-      cached.data.attendance?.scope === "active_year" &&
-      cached.data.announcements &&
-      !refresh
-    ) {
-      const { data: accessProfile, error: accessProfileError } = await client
-        .from("profiles")
-        .select("role, status, school_id")
-        .eq("id", user.id)
-        .single();
-      if (accessProfileError) throw accessProfileError;
-
-      if (
-        String(accessProfile?.role || "").trim().toLowerCase() !== "student" ||
-        String(accessProfile?.status || "").trim().toLowerCase() !== "active"
-      ) {
-        await client.auth.signOut();
-        window.location.replace("/index.html");
-        return;
-      }
-
-      if (String(cached.data.schoolId || "") === String(accessProfile.school_id || "")) {
-        renderDashboardData(cached.data);
-        return;
-      }
-      cached = null;
-    }
-
-    const { data: profile, error: profileError } = await client
-      .from("profiles")
-      .select("full_name, photo_url, role, status, school_id")
-      .eq("id", user.id)
-      .single();
-    if (profileError) throw profileError;
-
+    const profile = authCtx?.profile;
+    if (authCtx?.profileError) throw authCtx.profileError;
     if (
       String(profile?.role || "").trim().toLowerCase() !== "student" ||
       String(profile?.status || "").trim().toLowerCase() !== "active"
     ) {
       await client.auth.signOut();
       window.location.replace("/index.html");
+      return;
+    }
+
+    let cached = window.studentPageCache?.read(DASHBOARD_CACHE_PAGE, user.id);
+    if (
+      cached &&
+      cached.data.attendance?.scope === "active_year" &&
+      cached.data.announcements &&
+      !refresh &&
+      String(cached.data.schoolId || "") === String(profile.school_id || "")
+    ) {
+      renderDashboardData(cached.data);
       return;
     }
 

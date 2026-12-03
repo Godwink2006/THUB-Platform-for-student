@@ -75,26 +75,19 @@ async function initMyTimetable(options = {}) {
   if (forceRefresh) setTimetableRefreshState(true);
 
   try {
-    const {
-      data: { user },
-      error: authError,
-    } = await supabaseClient.auth.getUser();
+    const authCtx = await window.getAuthContext?.(forceRefresh);
+    const user = authCtx?.user || null;
 
-    if (authError || !user) {
+    if (authCtx?.authError || !user) {
       window.studentPageCache?.clearLast(MY_TIMETABLE_CACHE_PAGE);
       timetableCacheRestored = false;
       renderEmptyState("User session not found. Please log in.");
       return;
     }
 
-    const { data: profile, error: profileError } = await supabaseClient
-      .from("profiles")
-      .select("role, school_id")
-      .eq("id", user.id)
-      .single();
-
-    if (profileError || !profile) {
-      console.error("Profile Fetch Error:", profileError);
+    const profile = authCtx?.profile;
+    if (authCtx?.profileError || !profile) {
+      console.error("Profile Fetch Error:", authCtx?.profileError);
       throw new Error("Could not retrieve user profile.");
     }
 
@@ -108,7 +101,17 @@ async function initMyTimetable(options = {}) {
         .eq("student_id", user.id);
       if (schoolId) enrollmentQuery = enrollmentQuery.eq("school_id", schoolId);
 
-      const { data: enrollments, error: enrollmentError } = await enrollmentQuery;
+      const [
+        { data: enrollments, error: enrollmentError },
+        { data: studentData, error: studentErr },
+      ] = await Promise.all([
+        enrollmentQuery,
+        supabaseClient
+          .from("students")
+          .select("class_id, school_id")
+          .eq("id", user.id)
+          .single(),
+      ]);
       if (enrollmentError) throw enrollmentError;
 
       const hasGraduatedEnrollment = (enrollments || []).some((enrollment) =>
@@ -123,12 +126,6 @@ async function initMyTimetable(options = {}) {
         showGraduatedTimetableNotice();
         return;
       }
-
-      const { data: studentData, error: studentErr } = await supabaseClient
-        .from("students")
-        .select("class_id, school_id")
-        .eq("id", user.id)
-        .single();
 
       if (studentErr || !studentData?.class_id) {
         console.error("Student fetch error:", studentErr);

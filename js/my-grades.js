@@ -101,58 +101,58 @@ async function loadStudentGradeData(options = {}) {
 
   try {
     if (!client) throw new Error("The database client is unavailable.");
-    const {
-      data: { user },
-      error: userError,
-    } = await client.auth.getUser();
+    const authCtx = await window.getAuthContext?.(refresh);
+    const user = authCtx?.user || null;
 
-    if (userError || !user) {
+    if (authCtx?.authError || !user) {
       throw new Error("Please sign in to view your grades.");
     }
     gradesStudentId = user.id;
     if (refresh) window.studentTransferHistoryIndex = null;
 
-    const { data: studentData } = await client
-      .from("students")
-      .select("class_id")
-      .eq("id", user.id)
-      .maybeSingle();
-    activeStudentClassId = studentData?.class_id ? String(studentData.class_id) : "";
-
-    const historyIndex = await window.getStudentTransferHistoryIndex(client);
-    const historicalGradeIds = historyIndex?.recordIds?.grade || new Set();
-
-    const { data, error } = await client
-      .from("grade_records")
-      .select(`
-        id,
-        score,
-        remarks,
-        created_at,
-        student_id,
-        grades!inner (
+    const [
+      { data: studentData },
+      historyIndex,
+      { data, error },
+      { data: gradeCreators, error: gradeCreatorsError },
+    ] = await Promise.all([
+      client.from("students").select("class_id").eq("id", user.id).maybeSingle(),
+      window.getStudentTransferHistoryIndex(client),
+      client
+        .from("grade_records")
+        .select(`
           id,
-          status,
-          created_by,
-          date_recorded,
-          term_id,
-          academic_year_id,
-          assessment_id,
-          class_id,
-          subject_id,
-          subjects ( id, name ),
-          terms ( id, name, academic_year_id ),
-          academic_years ( id, year_label, status ),
-          assessments ( id, name, maximum_marks ),
-          assessment_categories ( id, name, marks ),
-          classes ( id, name, status, is_archived )
-        )
-      `)
-      .eq("student_id", user.id)
-      .eq("grades.status", "submitted")
-      .order("created_at", { ascending: false });
+          score,
+          remarks,
+          created_at,
+          student_id,
+          grades!inner (
+            id,
+            status,
+            created_by,
+            date_recorded,
+            term_id,
+            academic_year_id,
+            assessment_id,
+            class_id,
+            subject_id,
+            subjects ( id, name ),
+            terms ( id, name, academic_year_id ),
+            academic_years ( id, year_label, status ),
+            assessments ( id, name, maximum_marks ),
+            assessment_categories ( id, name, marks ),
+            classes ( id, name, status, is_archived )
+          )
+        `)
+        .eq("student_id", user.id)
+        .eq("grades.status", "submitted")
+        .order("created_at", { ascending: false }),
+      client.rpc("student_grade_creator_names"),
+    ]);
 
     if (error) throw error;
+    activeStudentClassId = studentData?.class_id ? String(studentData.class_id) : "";
+    const historicalGradeIds = historyIndex?.recordIds?.grade || new Set();
 
     cachedStudentGrades = (data || [])
       .filter((record) => !historicalGradeIds.has(String(record.id)))
@@ -163,9 +163,6 @@ async function loadStudentGradeData(options = {}) {
       .filter((record) => record.grades);
 
     cachedStudentGradeCreators = new Map();
-    const { data: gradeCreators, error: gradeCreatorsError } = await client.rpc(
-      "student_grade_creator_names",
-    );
     if (gradeCreatorsError) {
       console.warn("Could not load grade author names:", gradeCreatorsError);
       // Keep teacher names available on deployments before the new creator

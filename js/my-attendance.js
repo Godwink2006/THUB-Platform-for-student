@@ -92,8 +92,9 @@ async function loadStudentAttendanceData(options = {}) {
 
   try {
     if (!client) throw new Error("Supabase client is not available.");
-    const { data: { user }, error: authError } = await client.auth.getUser();
-    if (authError) throw authError;
+    const authCtx = await window.getAuthContext?.(refresh);
+    if (authCtx?.authError) throw authCtx.authError;
+    const user = authCtx?.user || null;
     if (!user) {
       window.studentPageCache?.clearLast(MY_ATTENDANCE_CACHE_PAGE);
       window.location.href = "login.html";
@@ -166,8 +167,8 @@ async function fetchStudentAttendanceRecords(userId, historyIndex, client) {
         periods ( id, name ),
         assessments ( id, name ),
         terms ( id, name ),
-        academic_years ( id, year_label ),
-        classes ( id, name ),
+        academic_years ( id, year_label, status ),
+        classes ( id, name, status, is_archived ),
         subjects ( id, name )
       `)
       .in("id", attendanceIds);
@@ -247,57 +248,30 @@ async function fetchStudentAttendanceRecords(userId, historyIndex, client) {
 }
 
 async function enrichAttendanceActiveMetadata(client, userId) {
-  const yearIds = [
-    ...new Set(allAttendanceRecords.map((r) => r.attendance?.academic_year_id).filter(Boolean).map(String)),
-  ];
-  const classIds = [
-    ...new Set(allAttendanceRecords.map((r) => r.attendance?.class_id).filter(Boolean).map(String)),
-  ];
-
-  const [yearsRes, classesRes, profileRes] = await Promise.allSettled([
-    yearIds.length
-      ? client.from("academic_years").select("id, status").in("id", yearIds)
-      : Promise.resolve({ data: [] }),
-    classIds.length
-      ? client.from("classes").select("id, status").in("id", classIds)
-      : Promise.resolve({ data: [] }),
-    client.from("students").select("class_id").eq("id", userId).maybeSingle(),
-  ]);
-
-  const yearStatusMap = new Map();
-  if (yearsRes.status === "fulfilled" && !yearsRes.value?.error) {
-    for (const row of yearsRes.value.data || []) {
-      yearStatusMap.set(String(row.id), row.status);
+  let currentClassId = "";
+  try {
+    const { data: studentData, error } = await client
+      .from("students")
+      .select("class_id")
+      .eq("id", userId)
+      .maybeSingle();
+    if (!error && studentData?.class_id) {
+      currentClassId = String(studentData.class_id);
     }
+  } catch (error) {
+    console.warn("Could not load student current class:", error);
   }
-
-  const classStatusMap = new Map();
-  if (classesRes.status === "fulfilled" && !classesRes.value?.error) {
-    for (const row of classesRes.value.data || []) {
-      classStatusMap.set(String(row.id), row.status);
-    }
-  }
-
-  const currentClassId =
-    profileRes.status === "fulfilled" && !profileRes.value?.error && profileRes.value?.data?.class_id
-      ? String(profileRes.value.data.class_id)
-      : "";
 
   allAttendanceRecords = allAttendanceRecords.map((record) => {
     const attendance = record.attendance;
-    const yearId = attendance.academic_year_id ? String(attendance.academic_year_id) : "";
     const classId = attendance.class_id ? String(attendance.class_id) : "";
     return {
       ...record,
       attendance: {
         ...attendance,
-        academic_years: attendance.academic_years
-          ? { ...attendance.academic_years, status: yearStatusMap.get(yearId) ?? attendance.academic_years.status }
-          : attendance.academic_years,
         classes: attendance.classes
           ? {
               ...attendance.classes,
-              status: classStatusMap.get(classId) ?? attendance.classes.status,
               is_current_student_class: Boolean(currentClassId && classId === currentClassId),
             }
           : attendance.classes,

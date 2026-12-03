@@ -105,16 +105,35 @@ window.initPushNotificationSetup = async function ({
           const { data: { user }, error: userError } = await window.supabaseClient.auth.getUser();
           if (userError) throw userError;
           if (!user) throw new Error("Sign in before enabling push notifications.");
-          const details = subscription.toJSON();
-          const { error } = await window.supabaseClient
-            .from("push_subscriptions")
-            .upsert({
-              user_id: user.id,
-              endpoint: subscription.endpoint,
-              p256dh: details.keys?.p256dh,
-              auth_key: details.keys?.auth,
-            }, { onConflict: "endpoint" });
-          if (error) throw error;
+          const saveSubscription = async (activeSubscription) => {
+            const details = activeSubscription.toJSON();
+            return window.supabaseClient
+              .from("push_subscriptions")
+              .upsert({
+                user_id: user.id,
+                endpoint: activeSubscription.endpoint,
+                p256dh: details.keys?.p256dh,
+                auth_key: details.keys?.auth,
+              }, { onConflict: "endpoint" });
+          };
+          const { error } = await saveSubscription(subscription);
+          if (error) {
+            const isRlsOrConflict =
+              error.code === "42501" ||
+              error.code === "23505" ||
+              /row-level security|violates row-level security/i.test(String(error.message || ""));
+            if (!isRlsOrConflict) throw error;
+
+            await subscription.unsubscribe();
+            subscription = await registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: base64UrlToUint8Array(
+                window.T_HUB_VAPID_PUBLIC_KEY,
+              ),
+            });
+            const { error: retryError } = await saveSubscription(subscription);
+            if (retryError) throw retryError;
+          }
           isEnabled = true;
         }
       }

@@ -90,8 +90,9 @@ async function loadStudentFees(options = {}) {
 
   try {
     if (!client) throw new Error("The database client is unavailable.");
-    const { data: { user }, error: authError } = await client.auth.getUser();
-    if (authError) throw authError;
+    const authCtx = await window.getAuthContext?.(refresh);
+    if (authCtx?.authError) throw authCtx.authError;
+    const user = authCtx?.user || null;
     if (!user) {
       window.studentPageCache?.clearLast(MY_FEES_CACHE_PAGE);
       window.location.href = "login.html";
@@ -99,24 +100,25 @@ async function loadStudentFees(options = {}) {
     }
 
     if (refresh) window.studentTransferHistoryIndex = null;
-    const { data: studentData } = await client
-      .from("students")
-      .select("class_id")
-      .eq("id", user.id)
-      .maybeSingle();
-    activeStudentClassId = studentData?.class_id ? String(studentData.class_id) : "";
-
-    const historyIndex = await window.getStudentTransferHistoryIndex(client);
-    const { data: fees, error: feesError } = await client
-      .from("student_fees")
-      .select(`
-        id, currency_code, total_fees, total_paid, balance, status,
-        fee_breakdown, created_at, class_id, academic_year_id, term_id,
-        academic_years ( id, year_label, status ), classes ( id, name, status, is_archived ), terms ( id, name )
-      `)
-      .eq("student_id", user.id)
-      .order("created_at", { ascending: false });
+    const [
+      { data: studentData },
+      historyIndex,
+      { data: fees, error: feesError },
+    ] = await Promise.all([
+      client.from("students").select("class_id").eq("id", user.id).maybeSingle(),
+      window.getStudentTransferHistoryIndex(client),
+      client
+        .from("student_fees")
+        .select(`
+          id, currency_code, total_fees, total_paid, balance, status,
+          fee_breakdown, created_at, class_id, academic_year_id, term_id,
+          academic_years ( id, year_label, status ), classes ( id, name, status, is_archived ), terms ( id, name )
+        `)
+        .eq("student_id", user.id)
+        .order("created_at", { ascending: false }),
+    ]);
     if (feesError) throw feesError;
+    activeStudentClassId = studentData?.class_id ? String(studentData.class_id) : "";
 
     const historicalFeeIds = historyIndex?.recordIds?.fee || new Set();
     cachedStudentFees = (fees || [])

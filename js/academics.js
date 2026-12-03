@@ -42,11 +42,9 @@ async function loadAcademicsProfile(options = {}) {
 
   try {
     const client = window.supabaseClient;
-    const {
-      data: { user },
-      error: authError,
-    } = await client.auth.getUser();
-    if (authError) throw authError;
+    const authCtx = await window.getAuthContext?.(refresh);
+    if (authCtx?.authError) throw authCtx.authError;
+    const user = authCtx?.user || null;
     if (!user) {
       window.studentPageCache?.clearLast(ACADEMICS_CACHE_PAGE);
       window.location.replace("/index.html");
@@ -64,12 +62,8 @@ async function loadAcademicsProfile(options = {}) {
       return;
     }
 
-    const { data: profile, error: profileError } = await client
-      .from("profiles")
-      .select("photo_url, email, school_id")
-      .eq("id", user.id)
-      .single();
-    if (profileError) throw profileError;
+    if (authCtx?.profileError) throw authCtx.profileError;
+    const profile = authCtx?.profile || {};
 
     let schoolPhotoUrl = "";
     if (profile.school_id) {
@@ -83,7 +77,7 @@ async function loadAcademicsProfile(options = {}) {
     }
 
     const data = {
-      email: user.email || profile.email || "",
+      email: user.email || "",
       studentPhotoUrl: profile.photo_url || "",
       schoolPhotoUrl,
     };

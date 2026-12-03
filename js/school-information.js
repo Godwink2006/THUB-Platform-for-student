@@ -8,9 +8,9 @@ async function checkStudentAccess() {
     throw new Error("The database client is unavailable.");
   }
 
-  const { data, error: userError } = await window.supabaseClient.auth.getUser();
-  if (userError) throw userError;
-  const user = data?.user;
+  const authCtx = await window.getAuthContext?.();
+  if (authCtx?.authError) throw authCtx.authError;
+  const user = authCtx?.user || null;
 
   if (!user) {
     const error = new Error("Your session has expired. Sign in again.");
@@ -18,12 +18,8 @@ async function checkStudentAccess() {
     throw error;
   }
 
-  const { data: profile, error: profileError } = await window.supabaseClient
-    .from("profiles")
-    .select("school_id, status")
-    .eq("id", user.id)
-    .single();
-  if (profileError) throw profileError;
+  if (authCtx?.profileError) throw authCtx.profileError;
+  const profile = authCtx?.profile || {};
 
   let enrollmentQuery = window.supabaseClient
     .from("student_enrollments")

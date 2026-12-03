@@ -265,6 +265,9 @@ window.getSupabaseErrorMessage = getSupabaseErrorMessage;
 let _authContextPromise = null;
 
 window.getAuthContext = function (forceRefresh = false) {
+  if (forceRefresh) {
+    window.clearSupabaseReadCache?.();
+  }
   if (!forceRefresh && _authContextPromise) {
     return _authContextPromise;
   }
@@ -289,16 +292,13 @@ window.getAuthContext = function (forceRefresh = false) {
       } = await window.supabaseClient.auth.getUser();
 
       if (userError) {
-        // Keep the local session available during a temporary Auth API failure.
-        // This value is only used to avoid a false logout; protected queries
-        // still rely on Supabase Auth and row-level security.
         return { user: session.user, profile: null, authError: userError };
       }
       if (!user) return { user: null, profile: null, authError: null };
 
       const { data: profile, error: profileError } = await window.supabaseClient
         .from("profiles")
-        .select("id, full_name, role, status, school_id")
+        .select("id, full_name, photo_url, role, status, school_id")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -361,7 +361,42 @@ window.loadTransferredStudentIdentitySnapshots = async function (studentIds) {
   return snapshots;
 };
 
+window.clearDevicePushSubscription = async function () {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+
+  try {
+    const registration =
+      (await navigator.serviceWorker.getRegistration("/service-worker.js")) ||
+      (await navigator.serviceWorker.getRegistration());
+    if (!registration?.pushManager) return;
+
+    const subscription = await registration.pushManager.getSubscription();
+    if (!subscription) return;
+
+    if (window.supabaseClient) {
+      try {
+        const authCtx = await window.getAuthContext?.();
+        const userId = authCtx?.user?.id;
+        if (userId) {
+          await window.supabaseClient
+            .from("push_subscriptions")
+            .delete()
+            .eq("user_id", userId)
+            .eq("endpoint", subscription.endpoint);
+        }
+      } catch (dbError) {
+        console.warn("Could not remove push subscription from database on logout:", dbError);
+      }
+    }
+
+    await subscription.unsubscribe();
+  } catch (error) {
+    console.warn("Could not clear browser push subscription on logout:", error);
+  }
+};
+
 window.forceLogout = async function () {
+  await window.clearDevicePushSubscription?.();
   window.clearAuthContext?.();
   await window.studentPageCache?.clearAll();
   if (window.supabaseClient) {
