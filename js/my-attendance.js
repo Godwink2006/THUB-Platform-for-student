@@ -428,16 +428,13 @@ function populateDropdownFilters(records) {
     const selectedTerm = termFilter.value;
     const hasUserSelectedTerm = termFilter.dataset.userSelected === "true";
     termFilter.innerHTML = `
+      <option value="all">All Semesters</option>
       <option value="1">1st Semester</option>
       <option value="2">2nd Semester</option>`;
-    if (hasUserSelectedTerm && (selectedTerm === "1" || selectedTerm === "2")) {
+    if (hasUserSelectedTerm && (selectedTerm === "all" || selectedTerm === "1" || selectedTerm === "2")) {
       termFilter.value = selectedTerm;
     } else {
-      termFilter.value = getDefaultActiveSemester(
-        records,
-        yearFilter?.value || "",
-        classFilter?.value || "",
-      );
+      termFilter.value = "all";
     }
   }
 }
@@ -543,7 +540,7 @@ function renderSubjectCards(records) {
 
 function applyFiltersAndRender() {
   const selectedYear = document.getElementById("academicYearFilter")?.value || "";
-  const selectedSemester = document.getElementById("termFilter")?.value || "1";
+  const selectedSemester = document.getElementById("termFilter")?.value || "all";
   const selectedClass = document.getElementById("classFilter")?.value || "";
   const selectedSubject = document.getElementById("subjectFilter")?.value || "all";
   const selectedPeriod = document.getElementById("periodFilter")?.value || "all";
@@ -555,7 +552,7 @@ function applyFiltersAndRender() {
     const status = String(record.status || "").toLowerCase();
     return (
       (window.filterSelectionMatches?.(selectedYear, attendance.academic_year_id, ["all"]) ?? (Boolean(selectedYear) && String(attendance.academic_year_id) === selectedYear)) &&
-      (getSemesterNumber(attendance.terms?.name) === Number(selectedSemester)) &&
+      (selectedSemester === "all" || getSemesterNumber(attendance.terms?.name) === Number(selectedSemester)) &&
       (window.filterSelectionMatches?.(selectedClass, attendance.class_id, ["all"]) ?? (Boolean(selectedClass) && String(attendance.class_id) === selectedClass)) &&
       (window.filterSelectionMatches?.(selectedSubject, attendance.subject_id) ?? (selectedSubject === "all" || String(attendance.subject_id) === selectedSubject)) &&
       (selectedPeriod === "all" || selectedAssessmentIds.includes(String(attendance.assessment_id || attendance.assessments?.id))) &&

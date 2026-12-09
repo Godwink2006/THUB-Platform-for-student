@@ -343,15 +343,11 @@ function setupStudentGradeFilters() {
   if (termSelect) {
     const selectedTerm = termSelect.value;
     const hasUserSelectedTerm = termSelect.dataset.userSelected === "true";
-    termSelect.innerHTML = '<option value="1">1st Semester</option><option value="2">2nd Semester</option>';
-    if (hasUserSelectedTerm && (selectedTerm === "1" || selectedTerm === "2")) {
+    termSelect.innerHTML = '<option value="">All Semesters</option><option value="1">1st Semester</option><option value="2">2nd Semester</option>';
+    if (hasUserSelectedTerm && (selectedTerm === "" || selectedTerm === "1" || selectedTerm === "2")) {
       termSelect.value = selectedTerm;
     } else {
-      termSelect.value = getDefaultActiveSemester(
-        cachedStudentGrades,
-        yearSelect?.value || "",
-        classSelect?.value || "",
-      );
+      termSelect.value = "";
     }
   }
 }
