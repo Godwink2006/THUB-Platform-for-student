@@ -13,55 +13,88 @@
       root.classList.add("app-dark");
     }
   } catch (e) {
+    // Ignore storage access errors.
   }
 
   root.classList.add("thub-student-shell");
 
-  var direction = "";
+  var hasDirection = false;
   try {
-    direction = sessionStorage.getItem(DIRECTION_KEY) || "";
+    hasDirection = Boolean(sessionStorage.getItem(DIRECTION_KEY));
     sessionStorage.removeItem(DIRECTION_KEY);
   } catch (e) {
-    direction = "";
+    hasDirection = false;
   }
 
-  if (!direction) return;
-  root.dataset.navDirection = direction;
-
-  if (
+  var reducedMotion = Boolean(
     window.matchMedia &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
-    return;
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+
+  function silenceTransitionPromises(viewTransition) {
+    if (!viewTransition || typeof viewTransition !== "object") return;
+    ["ready", "finished", "updateCallbackDone"].forEach(function (prop) {
+      var promise = viewTransition[prop];
+      if (promise && typeof promise.catch === "function") {
+        promise.catch(function () {});
+      }
+    });
   }
 
-  var enterClass = "thub-enter-" + direction;
-  root.classList.add(enterClass);
+  window.addEventListener("unhandledrejection", function (event) {
+    var reason = event && event.reason;
+    if (
+      reason &&
+      reason.name === "InvalidStateError" &&
+      typeof reason.message === "string" &&
+      reason.message.toLowerCase().indexOf("transition") !== -1
+    ) {
+      event.preventDefault();
+    }
+  });
+
+  window.addEventListener("pageswap", function (event) {
+    silenceTransitionPromises(event && event.viewTransition);
+  });
 
   var cleaned = false;
-  var cleanup = function () {
+  function cleanupFadeClass() {
     if (cleaned) return;
     cleaned = true;
-    root.classList.remove(
-      "thub-enter-forward",
-      "thub-enter-backward",
-      "thub-enter-fade",
-    );
-    document.removeEventListener("animationend", onAnimationEnd);
-  };
+    root.classList.remove("thub-enter-fade");
+    document.removeEventListener("animationend", onFadeEnd);
+  }
 
-  var onAnimationEnd = function (event) {
+  function onFadeEnd(event) {
     if (
       event &&
-      typeof event.animationName === "string" &&
-      event.animationName.indexOf("thub-") === 0 &&
+      event.animationName === "thub-fade-in" &&
       event.target &&
       event.target.parentElement === document.body
     ) {
-      cleanup();
+      cleanupFadeClass();
     }
-  };
+  }
 
-  document.addEventListener("animationend", onAnimationEnd);
-  window.setTimeout(cleanup, 240);
+  function startFallbackFade() {
+    if (reducedMotion) return;
+    cleaned = false;
+    root.classList.add("thub-enter-fade");
+    document.addEventListener("animationend", onFadeEnd);
+    window.setTimeout(cleanupFadeClass, 280);
+  }
+
+  if ("onpagereveal" in window) {
+    window.addEventListener("pagereveal", function (event) {
+      if (event && event.viewTransition) {
+        silenceTransitionPromises(event.viewTransition);
+        return;
+      }
+      if (hasDirection) {
+        startFallbackFade();
+      }
+    });
+  } else if (hasDirection) {
+    startFallbackFade();
+  }
 })();

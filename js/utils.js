@@ -650,30 +650,27 @@ function initSmoothPageNavigation() {
   if (isLoginPage()) return;
 
   if (!document.documentElement.classList.contains("thub-student-shell")) {
-    let storedDirection = "";
+    let hasDirection = false;
     try {
-      storedDirection = sessionStorage.getItem(THUB_NAV_DIRECTION_KEY) || "";
+      hasDirection = Boolean(sessionStorage.getItem(THUB_NAV_DIRECTION_KEY));
       sessionStorage.removeItem(THUB_NAV_DIRECTION_KEY);
     } catch {
-      storedDirection = "";
+      hasDirection = false;
     }
 
-    if (storedDirection) {
-      document.documentElement.dataset.navDirection = storedDirection;
-      const enterClass = `thub-fallback-enter-${storedDirection}`;
-      document.documentElement.classList.add(enterClass);
+    if (hasDirection) {
+      document.documentElement.classList.add("thub-fallback-enter-fade");
       window.setTimeout(() => {
-        document.documentElement.classList.remove(enterClass);
-      }, 220);
+        document.documentElement.classList.remove("thub-fallback-enter-fade");
+      }, 260);
     }
   }
 
   const prefetchedUrls = new Set();
-  const prefetchDocument = (anchor) => {
-    if (!(anchor instanceof HTMLAnchorElement)) return;
-    if (!anchor.href || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+  const prefetchHref = (rawHref) => {
+    if (!rawHref) return;
     try {
-      const target = new URL(anchor.href, window.location.origin);
+      const target = new URL(rawHref, window.location.origin);
       if (target.origin !== window.location.origin) return;
       if (target.pathname === window.location.pathname) return;
       if (!target.pathname.toLowerCase().endsWith(".html")) return;
@@ -689,6 +686,22 @@ function initSmoothPageNavigation() {
       // Ignore invalid URLs.
     }
   };
+  const prefetchDocument = (anchor) => {
+    if (!(anchor instanceof HTMLAnchorElement)) return;
+    if (!anchor.href || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+    prefetchHref(anchor.href);
+  };
+
+  const warmNavigationDocuments = () => {
+    document
+      .querySelectorAll('.student-bottom-nav a[href], .academic-link-row[href], .settings-link-row[href]')
+      .forEach((anchor) => prefetchDocument(anchor));
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(warmNavigationDocuments, { timeout: 900 });
+  } else {
+    window.setTimeout(warmNavigationDocuments, 350);
+  }
 
   ["pointerenter", "pointerdown", "touchstart", "focusin"].forEach((eventName) => {
     document.addEventListener(
@@ -724,10 +737,8 @@ function initSmoothPageNavigation() {
       return;
     }
 
-    const direction = getNavigationDirection(window.location.href, parsed.href);
-    document.documentElement.dataset.navDirection = direction;
     try {
-      sessionStorage.setItem(THUB_NAV_DIRECTION_KEY, direction);
+      sessionStorage.setItem(THUB_NAV_DIRECTION_KEY, "fade");
     } catch {
       // Ignore sessionStorage failures.
     }
@@ -831,11 +842,7 @@ window.addEventListener("pageshow", async (event) => {
   document.documentElement.classList.remove("thub-page-leaving");
   if (event.persisted) {
     document.documentElement.classList.remove(
-      "thub-enter-forward",
-      "thub-enter-backward",
       "thub-enter-fade",
-      "thub-fallback-enter-forward",
-      "thub-fallback-enter-backward",
       "thub-fallback-enter-fade",
     );
   }
