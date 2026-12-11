@@ -14,7 +14,8 @@ html.app-dark body {
   color-scheme: dark;
 }
 
-body.student-app-page {
+body.student-app-page,
+html.thub-student-shell body {
   padding-bottom: calc(84px + env(safe-area-inset-bottom));
 }
 
@@ -247,29 +248,60 @@ a[class*="btn"] svg {
   color: inherit !important;
 }
 
-html.thub-fallback-enter-forward body.student-app-page > :not(.student-bottom-nav):not(.toast-container) {
-  animation: thub-slide-in-right 220ms cubic-bezier(0.22, 1, 0.36, 1);
+.thub-nav-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2000;
+  width: 100%;
+  height: 3px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #2563eb 0%, #60a5fa 60%, #2563eb 100%);
+  transform-origin: left center;
+  animation: thub-nav-progress-indeterminate 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-html.thub-fallback-enter-backward body.student-app-page > :not(.student-bottom-nav):not(.toast-container) {
-  animation: thub-slide-in-left 220ms cubic-bezier(0.22, 1, 0.36, 1);
+@keyframes thub-nav-progress-indeterminate {
+  0% {
+    transform: scaleX(0.08);
+    opacity: 0.9;
+  }
+  65% {
+    transform: scaleX(0.76);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(0.92);
+    opacity: 1;
+  }
 }
 
-html.thub-fallback-enter-fade body.student-app-page > :not(.student-bottom-nav):not(.toast-container) {
-  animation: thub-fade-in 180ms ease-out;
+.academic-link-row,
+.settings-link-row {
+  transition: transform 120ms ease, background 160ms ease, border-color 160ms ease;
 }
 
-html.thub-page-leaving body.student-app-page > :not(.student-bottom-nav):not(.toast-container) {
-  opacity: 0.72;
-  transition: opacity 90ms ease-out, transform 90ms ease-out;
+.academic-link-row:active,
+.settings-link-row:active {
+  transform: scale(0.985);
 }
 
-html.thub-page-leaving[data-nav-direction="forward"] body.student-app-page > :not(.student-bottom-nav):not(.toast-container) {
-  transform: translateX(-14px);
+html.thub-enter-forward body > :not(.student-bottom-nav):not(.toast-container):not(.thub-nav-progress):not(script):not(style),
+html.thub-fallback-enter-forward body.student-app-page > :not(.student-bottom-nav):not(.toast-container):not(.thub-nav-progress):not(script):not(style) {
+  animation: thub-slide-in-right 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  will-change: transform, opacity;
 }
 
-html.thub-page-leaving[data-nav-direction="backward"] body.student-app-page > :not(.student-bottom-nav):not(.toast-container) {
-  transform: translateX(14px);
+html.thub-enter-backward body > :not(.student-bottom-nav):not(.toast-container):not(.thub-nav-progress):not(script):not(style),
+html.thub-fallback-enter-backward body.student-app-page > :not(.student-bottom-nav):not(.toast-container):not(.thub-nav-progress):not(script):not(style) {
+  animation: thub-slide-in-left 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  will-change: transform, opacity;
+}
+
+html.thub-enter-fade body > :not(.student-bottom-nav):not(.toast-container):not(.thub-nav-progress):not(script):not(style),
+html.thub-fallback-enter-fade body.student-app-page > :not(.student-bottom-nav):not(.toast-container):not(.thub-nav-progress):not(script):not(style) {
+  animation: thub-fade-in 140ms ease-out backwards;
+  will-change: opacity;
 }
 
 @keyframes thub-fade-in {
@@ -284,7 +316,7 @@ html.thub-page-leaving[data-nav-direction="backward"] body.student-app-page > :n
 @keyframes thub-slide-in-right {
   from {
     opacity: 0;
-    transform: translate3d(24px, 0, 0);
+    transform: translate3d(16px, 0, 0);
   }
   to {
     opacity: 1;
@@ -295,7 +327,7 @@ html.thub-page-leaving[data-nav-direction="backward"] body.student-app-page > :n
 @keyframes thub-slide-in-left {
   from {
     opacity: 0;
-    transform: translate3d(-24px, 0, 0);
+    transform: translate3d(-16px, 0, 0);
   }
   to {
     opacity: 1;
@@ -308,13 +340,19 @@ html.thub-page-leaving[data-nav-direction="backward"] body.student-app-page > :n
     scroll-behavior: auto;
   }
 
-  html.thub-fallback-enter-forward body.student-app-page > :not(.student-bottom-nav):not(.toast-container),
-  html.thub-fallback-enter-backward body.student-app-page > :not(.student-bottom-nav):not(.toast-container),
-  html.thub-fallback-enter-fade body.student-app-page > :not(.student-bottom-nav):not(.toast-container),
-  html.thub-page-leaving body.student-app-page > :not(.student-bottom-nav):not(.toast-container) {
+  .academic-link-row,
+  .settings-link-row,
+  .thub-nav-progress,
+  html.thub-enter-forward body > :not(.student-bottom-nav):not(.toast-container):not(.thub-nav-progress):not(script):not(style),
+  html.thub-enter-backward body > :not(.student-bottom-nav):not(.toast-container):not(.thub-nav-progress):not(script):not(style),
+  html.thub-enter-fade body > :not(.student-bottom-nav):not(.toast-container):not(.thub-nav-progress):not(script):not(style),
+  html.thub-fallback-enter-forward body.student-app-page > :not(.student-bottom-nav):not(.toast-container):not(.thub-nav-progress):not(script):not(style),
+  html.thub-fallback-enter-backward body.student-app-page > :not(.student-bottom-nav):not(.toast-container):not(.thub-nav-progress):not(script):not(style),
+  html.thub-fallback-enter-fade body.student-app-page > :not(.student-bottom-nav):not(.toast-container):not(.thub-nav-progress):not(script):not(style) {
     animation: none !important;
     transition: none !important;
     transform: none !important;
+    will-change: auto !important;
   }
 }
 

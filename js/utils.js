@@ -479,23 +479,47 @@ document.addEventListener("DOMContentLoaded", async () => {
   );
 });
 
+function getActiveStudentNavSection(urlOrPath = window.location.pathname) {
+  const currentPage = getPageFileName(urlOrPath);
+  if (
+    [
+      "my-attendance.html",
+      "my-fees.html",
+      "my-grades.html",
+      "my-history.html",
+      "my-timetable.html",
+    ].includes(currentPage)
+  ) {
+    return "academics";
+  }
+  if (["my-profile.html", "school-information.html"].includes(currentPage)) {
+    return "settings";
+  }
+  return currentPage.replace(".html", "");
+}
+
+function syncStudentBottomNavActiveLink(urlOrPath = window.location.pathname) {
+  const nav = document.querySelector(".student-bottom-nav");
+  if (!nav) return;
+  const activeSection = getActiveStudentNavSection(urlOrPath);
+  nav.querySelectorAll(".student-bottom-nav__link").forEach((link) => {
+    const key = link.dataset.navSection || "";
+    const isActive = key === activeSection;
+    link.classList.toggle("is-active", isActive);
+    if (isActive) {
+      link.setAttribute("aria-current", "page");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  });
+}
+
 function ensureStudentBottomNavigation() {
   if (isLoginPage() || document.querySelector(".student-bottom-nav")) return;
 
   document.body.classList.add("student-app-page");
 
-  const currentPage = window.location.pathname.split("/").pop().toLowerCase();
-  const activeSection = [
-    "my-attendance.html",
-    "my-fees.html",
-    "my-grades.html",
-    "my-history.html",
-    "my-timetable.html",
-  ].includes(currentPage)
-    ? "academics"
-    : ["my-profile.html", "school-information.html"].includes(currentPage)
-      ? "settings"
-      : currentPage.replace(".html", "");
+  const activeSection = getActiveStudentNavSection();
 
   const items = [
     ["dashboard", "Dashboard", "/html/dashboard.html", "fa-house"],
@@ -511,6 +535,7 @@ function ensureStudentBottomNavigation() {
   nav.innerHTML = items
     .map(([key, label, href, icon]) => `
       <a class="student-bottom-nav__link${activeSection === key ? " is-active" : ""}"
+         data-nav-section="${key}"
          href="${href}"${activeSection === key ? ' aria-current="page"' : ""}>
         <i class="fa-solid ${icon}" aria-hidden="true"></i>
         ${key === "notifications" ? '<span id="notificationBadge" class="student-bottom-nav__badge" hidden></span>' : ""}
@@ -600,24 +625,47 @@ function getNavigationDirection(fromUrl, toUrl) {
   return "fade";
 }
 
+let thubNavProgressTimer = null;
+
+function showNavProgressBar() {
+  clearNavProgressBar();
+  thubNavProgressTimer = window.setTimeout(() => {
+    if (document.querySelector(".thub-nav-progress")) return;
+    const bar = document.createElement("div");
+    bar.className = "thub-nav-progress";
+    bar.setAttribute("aria-hidden", "true");
+    document.body.append(bar);
+  }, 120);
+}
+
+function clearNavProgressBar() {
+  if (thubNavProgressTimer) {
+    window.clearTimeout(thubNavProgressTimer);
+    thubNavProgressTimer = null;
+  }
+  document.querySelectorAll(".thub-nav-progress").forEach((bar) => bar.remove());
+}
+
 function initSmoothPageNavigation() {
   if (isLoginPage()) return;
 
-  let storedDirection = "";
-  try {
-    storedDirection = sessionStorage.getItem(THUB_NAV_DIRECTION_KEY) || "";
-    sessionStorage.removeItem(THUB_NAV_DIRECTION_KEY);
-  } catch {
-    storedDirection = "";
-  }
+  if (!document.documentElement.classList.contains("thub-student-shell")) {
+    let storedDirection = "";
+    try {
+      storedDirection = sessionStorage.getItem(THUB_NAV_DIRECTION_KEY) || "";
+      sessionStorage.removeItem(THUB_NAV_DIRECTION_KEY);
+    } catch {
+      storedDirection = "";
+    }
 
-  if (storedDirection) {
-    document.documentElement.dataset.navDirection = storedDirection;
-    const enterClass = `thub-fallback-enter-${storedDirection}`;
-    document.documentElement.classList.add(enterClass);
-    window.setTimeout(() => {
-      document.documentElement.classList.remove(enterClass);
-    }, 260);
+    if (storedDirection) {
+      document.documentElement.dataset.navDirection = storedDirection;
+      const enterClass = `thub-fallback-enter-${storedDirection}`;
+      document.documentElement.classList.add(enterClass);
+      window.setTimeout(() => {
+        document.documentElement.classList.remove(enterClass);
+      }, 220);
+    }
   }
 
   const prefetchedUrls = new Set();
@@ -642,7 +690,7 @@ function initSmoothPageNavigation() {
     }
   };
 
-  ["pointerenter", "touchstart", "focusin"].forEach((eventName) => {
+  ["pointerenter", "pointerdown", "touchstart", "focusin"].forEach((eventName) => {
     document.addEventListener(
       eventName,
       (event) => {
@@ -684,13 +732,12 @@ function initSmoothPageNavigation() {
       // Ignore sessionStorage failures.
     }
 
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-
-    event.preventDefault();
-    document.documentElement.classList.add("thub-page-leaving");
-    window.setTimeout(() => {
-      window.location.href = parsed.href;
-    }, 90);
+    // Update the tapped nav tab immediately and let native browser navigation
+    // begin right away with zero blocking delay so the current page never freezes.
+    if (anchor.classList.contains("student-bottom-nav__link")) {
+      syncStudentBottomNavActiveLink(parsed.href);
+    }
+    showNavProgressBar();
   });
 }
 
@@ -780,12 +827,19 @@ async function refreshStudentNotificationBadge(userId = null) {
 window.refreshStudentNotificationBadge = refreshStudentNotificationBadge;
 
 window.addEventListener("pageshow", async (event) => {
-  document.documentElement.classList.remove(
-    "thub-page-leaving",
-    "thub-fallback-enter-forward",
-    "thub-fallback-enter-backward",
-    "thub-fallback-enter-fade",
-  );
+  clearNavProgressBar();
+  document.documentElement.classList.remove("thub-page-leaving");
+  if (event.persisted) {
+    document.documentElement.classList.remove(
+      "thub-enter-forward",
+      "thub-enter-backward",
+      "thub-enter-fade",
+      "thub-fallback-enter-forward",
+      "thub-fallback-enter-backward",
+      "thub-fallback-enter-fade",
+    );
+  }
+  syncStudentBottomNavActiveLink(window.location.href);
   if (
     event.persisted ||
     (window.performance && window.performance.navigation.type === 2)
