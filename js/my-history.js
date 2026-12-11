@@ -242,15 +242,15 @@ function flattenHistoryRows(transfers) {
     const transferRecords = Array.isArray(transfer.records)
       ? transfer.records
       : [];
-    const feeCurrencyById = new Map(
+    const feeSnapshotById = new Map(
       transferRecords
         .filter((record) => normalizeRecordType(record.record_type) === "fee")
         .map((record) => {
           const snapshot = record.record_snapshot || {};
           const feeId = snapshot.id || record.source_record_id;
-          return [String(feeId || ""), snapshot.currency_code];
+          return [String(feeId || ""), snapshot];
         })
-        .filter(([feeId, currencyCode]) => feeId && currencyCode),
+        .filter(([feeId]) => Boolean(feeId)),
     );
     const schoolId = String(
       transfer.source_school_id || transfer.source_school_name || "",
@@ -265,13 +265,52 @@ function flattenHistoryRows(transfers) {
         record.record_snapshot && typeof record.record_snapshot === "object"
           ? record.record_snapshot
           : {};
-      if (type === "payment" && !snapshot.currency_code && snapshot.student_fee_id) {
+      const linkedFee =
+        type === "payment" && snapshot.student_fee_id
+          ? feeSnapshotById.get(String(snapshot.student_fee_id)) || null
+          : null;
+      if (linkedFee) {
         snapshot = {
           ...snapshot,
-          currency_code: feeCurrencyById.get(String(snapshot.student_fee_id)) || null,
+          currency_code: snapshot.currency_code || linkedFee.currency_code || null,
+          history_academic_year_id:
+            snapshot.history_academic_year_id || linkedFee.history_academic_year_id || "",
+          academic_year_id:
+            snapshot.academic_year_id || linkedFee.academic_year_id || "",
+          history_academic_year:
+            snapshot.history_academic_year || linkedFee.history_academic_year || "",
+          academic_year:
+            snapshot.academic_year || linkedFee.academic_year || linkedFee.year_label || "",
+          history_class_id:
+            snapshot.history_class_id || linkedFee.history_class_id || "",
+          class_id: snapshot.class_id || linkedFee.class_id || "",
+          history_class_name:
+            snapshot.history_class_name || linkedFee.history_class_name || "",
+          class_name: snapshot.class_name || linkedFee.class_name || "",
+          history_term_id:
+            snapshot.history_term_id || linkedFee.history_term_id || "",
+          term_id: snapshot.term_id || linkedFee.term_id || "",
+          history_term_name:
+            snapshot.history_term_name || linkedFee.history_term_name || "",
+          term_name: snapshot.term_name || linkedFee.term_name || linkedFee.term || "",
         };
       }
       const ctx = getHistoryContext(snapshot, schoolId, schoolName);
+      const subjectName = pick(snapshot, ["subject_name", "subject"]);
+      const assessmentName = pick(snapshot, [
+        "assessment_name",
+        "assessment",
+        "assessment_period",
+      ]);
+      const statusLabel =
+        type === "attendance"
+          ? pick(snapshot, ["status", "attendance_status"])
+          : type === "fee"
+            ? pick(snapshot, ["status"])
+            : type === "payment"
+              ? pick(linkedFee || snapshot, ["status"])
+              : "";
+
       rows.push({
         type,
         transfer,
@@ -285,6 +324,12 @@ function flattenHistoryRows(transfers) {
         className: ctx.className,
         termId: ctx.termId,
         termName: ctx.termName,
+        subjectName,
+        subjectKey: subjectName ? subjectName.trim().toLowerCase() : "",
+        assessmentName,
+        assessmentKey: assessmentName ? assessmentName.trim().toLowerCase() : "",
+        statusLabel,
+        statusKey: statusLabel ? statusLabel.trim().toLowerCase() : "",
         transferDate,
         studentCode,
         capturedAt: record.captured_at || null,
@@ -316,6 +361,11 @@ function getHistoryContext(snapshot, schoolId, schoolName) {
   };
 }
 
+function handleHistoryFilterChange() {
+  buildHistoryFilters();
+  renderHistoryTables();
+}
+
 function bindHistoryFilters() {
   [
     "historySearch",
@@ -324,11 +374,17 @@ function bindHistoryFilters() {
     "historyClassFilter",
     "historyTermFilter",
     "historyTypeFilter",
+    "historySubjectFilter",
+    "historyAssessmentFilter",
+    "historyStatusFilter",
   ].forEach((id) => {
     const control = document.getElementById(id);
     if (!control || control.dataset.bound === "1") return;
     control.dataset.bound = "1";
-    control.addEventListener(id === "historySearch" ? "input" : "change", renderHistoryTables);
+    control.addEventListener(
+      id === "historySearch" ? "input" : "change",
+      id === "historySearch" ? renderHistoryTables : handleHistoryFilterChange,
+    );
   });
 }
 
@@ -338,6 +394,9 @@ function clearHistoryFilters() {
     "historyYearFilter",
     "historyClassFilter",
     "historyTermFilter",
+    "historySubjectFilter",
+    "historyAssessmentFilter",
+    "historyStatusFilter",
   ].forEach((id) => {
     const select = document.getElementById(id);
     if (!select) return;
@@ -349,31 +408,165 @@ function clearHistoryFilters() {
   if (count) count.textContent = "";
 }
 
+function syncRecordTypeSpecificFilterVisibility(selectedType) {
+  const subjectGroup = document.getElementById("historySubjectFilterGroup");
+  const assessmentGroup = document.getElementById("historyAssessmentFilterGroup");
+  const statusGroup = document.getElementById("historyStatusFilterGroup");
+  const subjectSelect = document.getElementById("historySubjectFilter");
+  const assessmentSelect = document.getElementById("historyAssessmentFilter");
+  const statusSelect = document.getElementById("historyStatusFilter");
+
+  const showSubject = selectedType === "attendance" || selectedType === "grade";
+  const showAssessment = selectedType === "grade";
+  const showStatus =
+    selectedType === "attendance" || selectedType === "fee_payment";
+
+  if (subjectGroup) subjectGroup.hidden = !showSubject;
+  if (assessmentGroup) assessmentGroup.hidden = !showAssessment;
+  if (statusGroup) statusGroup.hidden = !showStatus;
+
+  if (!showSubject && subjectSelect) subjectSelect.value = "";
+  if (!showAssessment && assessmentSelect) assessmentSelect.value = "";
+  if (!showStatus && statusSelect) statusSelect.value = "";
+
+  return { showSubject, showAssessment, showStatus };
+}
+
 function buildHistoryFilters() {
-  fillHistorySelect(
-    "historySchoolFilter",
-    collectOptions(myHistoryRows, "schoolId", "schoolName"),
-    "All schools",
-    document.getElementById("historySchoolFilter")?.value || "",
-  );
-  fillHistorySelect(
-    "historyYearFilter",
-    collectOptions(myHistoryRows, "yearId", "yearName"),
-    "All academic years",
-    document.getElementById("historyYearFilter")?.value || "",
-  );
-  fillHistorySelect(
-    "historyClassFilter",
-    collectOptions(myHistoryRows, "classId", "className"),
-    "All classes",
-    document.getElementById("historyClassFilter")?.value || "",
-  );
-  const termSelect = document.getElementById("historyTermFilter");
-  if (termSelect) {
-    termSelect.innerHTML = `
-      <option value="">All semesters</option>
-      <option value="1">1st Semester</option>
-      <option value="2">2nd Semester</option>`;
+  const selectedType = document.getElementById("historyTypeFilter")?.value || "";
+  const { showSubject, showAssessment, showStatus } =
+    syncRecordTypeSpecificFilterVisibility(selectedType);
+
+  let filters = getHistoryFilterValues();
+
+  const populateDependentFilters = () => {
+    const schoolRows = myHistoryRows.filter((row) =>
+      rowMatchesFilters(row, filters, "school"),
+    );
+    fillHistorySelect(
+      "historySchoolFilter",
+      collectOptions(schoolRows, "schoolId", "schoolName"),
+      "All schools",
+      filters.schoolId,
+    );
+
+    const yearRows = myHistoryRows.filter((row) =>
+      rowMatchesFilters(row, filters, "year"),
+    );
+    fillHistorySelect(
+      "historyYearFilter",
+      collectOptions(yearRows, "yearId", "yearName"),
+      "All academic years",
+      filters.yearId,
+    );
+
+    const classRows = myHistoryRows.filter((row) =>
+      rowMatchesFilters(row, filters, "class"),
+    );
+    fillHistorySelect(
+      "historyClassFilter",
+      collectOptions(classRows, "classId", "className"),
+      "All classes",
+      filters.classId,
+    );
+
+    const termSelect = document.getElementById("historyTermFilter");
+    if (termSelect) {
+      const termRows = myHistoryRows.filter((row) =>
+        rowMatchesFilters(row, filters, "term"),
+      );
+      const availableSemesters = new Set(
+        termRows
+          .map((row) => getSemesterNumber(row.termName))
+          .filter((n) => n === 1 || n === 2),
+      );
+      const prevSemester = filters.semesterNumber ? String(filters.semesterNumber) : "";
+      const semesterOptions = [
+        '<option value="">All semesters</option>',
+        availableSemesters.has(1) ? '<option value="1">1st Semester</option>' : "",
+        availableSemesters.has(2) ? '<option value="2">2nd Semester</option>' : "",
+      ].join("");
+      termSelect.innerHTML = semesterOptions;
+      termSelect.value =
+        prevSemester && availableSemesters.has(Number(prevSemester))
+          ? prevSemester
+          : "";
+    }
+
+    const typeSelect = document.getElementById("historyTypeFilter");
+    if (typeSelect) {
+      const typeRows = myHistoryRows.filter((row) =>
+        rowMatchesFilters(row, filters, "type"),
+      );
+      const availableTypes = new Set(typeRows.map((row) => row.type));
+      const hasFeePayment =
+        availableTypes.has("fee") || availableTypes.has("payment");
+      const options = [
+        '<option value="">All records</option>',
+        hasFeePayment || filters.type === "fee_payment"
+          ? '<option value="fee_payment">Fees &amp; Payments</option>'
+          : "",
+        availableTypes.has("attendance") || filters.type === "attendance"
+          ? '<option value="attendance">Attendance</option>'
+          : "",
+        availableTypes.has("grade") || filters.type === "grade"
+          ? '<option value="grade">Grades</option>'
+          : "",
+      ].join("");
+      typeSelect.innerHTML = options;
+      typeSelect.value = filters.type;
+    }
+
+    if (showSubject) {
+      const subjectRows = myHistoryRows.filter((row) =>
+        rowMatchesFilters(row, filters, "subject"),
+      );
+      fillHistorySelect(
+        "historySubjectFilter",
+        collectOptions(subjectRows, "subjectKey", "subjectName"),
+        "All subjects",
+        filters.subject,
+      );
+    }
+
+    if (showAssessment) {
+      const assessmentRows = myHistoryRows.filter((row) =>
+        rowMatchesFilters(row, filters, "assessment"),
+      );
+      fillHistorySelect(
+        "historyAssessmentFilter",
+        collectOptions(assessmentRows, "assessmentKey", "assessmentName"),
+        "All assessment periods",
+        filters.assessment,
+      );
+    }
+
+    if (showStatus) {
+      const statusRows = myHistoryRows.filter((row) =>
+        rowMatchesFilters(row, filters, "status"),
+      );
+      fillHistorySelect(
+        "historyStatusFilter",
+        collectOptions(statusRows, "statusKey", "statusLabel"),
+        "All statuses",
+        filters.status,
+      );
+    }
+  };
+
+  populateDependentFilters();
+  const nextFilters = getHistoryFilterValues();
+  if (
+    nextFilters.schoolId !== filters.schoolId ||
+    nextFilters.yearId !== filters.yearId ||
+    nextFilters.classId !== filters.classId ||
+    nextFilters.semesterNumber !== filters.semesterNumber ||
+    nextFilters.subject !== filters.subject ||
+    nextFilters.assessment !== filters.assessment ||
+    nextFilters.status !== filters.status
+  ) {
+    filters = nextFilters;
+    populateDependentFilters();
   }
 }
 
@@ -416,6 +609,9 @@ function getHistoryFilterValues() {
     classId: document.getElementById("historyClassFilter")?.value || "",
     semesterNumber: Number(document.getElementById("historyTermFilter")?.value || 0),
     type: document.getElementById("historyTypeFilter")?.value || "",
+    subject: document.getElementById("historySubjectFilter")?.value || "",
+    assessment: document.getElementById("historyAssessmentFilter")?.value || "",
+    status: document.getElementById("historyStatusFilter")?.value || "",
   };
 }
 
@@ -426,12 +622,56 @@ function getSemesterNumber(termName) {
   return null;
 }
 
-function rowMatchesFilters(row, filters) {
-  if (!(window.filterSelectionMatches?.(filters.schoolId, row.schoolId) ?? (!filters.schoolId || row.schoolId === filters.schoolId))) return false;
-  if (!(window.filterSelectionMatches?.(filters.yearId, row.yearId) ?? (!filters.yearId || row.yearId === filters.yearId))) return false;
-  if (!(window.filterSelectionMatches?.(filters.classId, row.classId) ?? (!filters.classId || row.classId === filters.classId))) return false;
-  if (filters.semesterNumber && getSemesterNumber(row.termName) !== filters.semesterNumber) return false;
-  if (filters.type && row.type !== filters.type) return false;
+function rowMatchesTypeFilter(rowType, selectedType) {
+  if (!selectedType) return true;
+  if (selectedType === "fee_payment") {
+    return rowType === "fee" || rowType === "payment";
+  }
+  return rowType === selectedType;
+}
+
+function rowMatchesFilters(row, filters, ignoreKey = "") {
+  if (
+    ignoreKey !== "school" &&
+    !(window.filterSelectionMatches?.(filters.schoolId, row.schoolId) ??
+      (!filters.schoolId || row.schoolId === filters.schoolId))
+  ) return false;
+  if (
+    ignoreKey !== "year" &&
+    !(window.filterSelectionMatches?.(filters.yearId, row.yearId) ??
+      (!filters.yearId || row.yearId === filters.yearId))
+  ) return false;
+  if (
+    ignoreKey !== "class" &&
+    !(window.filterSelectionMatches?.(filters.classId, row.classId) ??
+      (!filters.classId || row.classId === filters.classId))
+  ) return false;
+  if (
+    ignoreKey !== "term" &&
+    filters.semesterNumber &&
+    getSemesterNumber(row.termName) !== filters.semesterNumber
+  ) return false;
+  if (ignoreKey !== "type" && !rowMatchesTypeFilter(row.type, filters.type)) {
+    return false;
+  }
+  if (
+    ignoreKey !== "subject" &&
+    filters.subject &&
+    !(window.filterSelectionMatches?.(filters.subject, row.subjectKey) ??
+      (row.subjectKey === filters.subject))
+  ) return false;
+  if (
+    ignoreKey !== "assessment" &&
+    filters.assessment &&
+    !(window.filterSelectionMatches?.(filters.assessment, row.assessmentKey) ??
+      (row.assessmentKey === filters.assessment))
+  ) return false;
+  if (
+    ignoreKey !== "status" &&
+    filters.status &&
+    !(window.filterSelectionMatches?.(filters.status, row.statusKey) ??
+      (row.statusKey === filters.status))
+  ) return false;
 
   if (filters.search) {
     const snap = row.snapshot || {};

@@ -78,6 +78,10 @@ p.subtitle {
   color: #64748b;
 }
 
+.toolbar label[hidden] {
+  display: none;
+}
+
 .toolbar .history-search-field {
   grid-column: auto;
 }
