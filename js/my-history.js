@@ -114,7 +114,20 @@ function historyRecordNeedsEnrichment(type, record) {
     return !hasClass || !hasYear || !hasTerm || !snapshot.subject_name || !snapshot.assessment_name;
   }
   if (type === "attendance") {
-    return !hasClass || !hasYear || !hasTerm || !snapshot.subject_name;
+    const hasPeriodTime = Boolean(
+      snapshot.period_time ||
+        snapshot.period_start_time ||
+        snapshot.period_end_time ||
+        snapshot.start_time ||
+        snapshot.end_time,
+    );
+    return (
+      !hasClass ||
+      !hasYear ||
+      !hasTerm ||
+      !snapshot.subject_name ||
+      (!hasPeriodTime && Boolean(snapshot.period_name || snapshot.period_id))
+    );
   }
   if (type === "fee") {
     return !hasClass || !hasYear || !hasTerm;
@@ -139,7 +152,7 @@ async function enrichStudentHistory(transfers, client) {
 
   const lookups = await Promise.all([
     loadHistoryLookup(client, "grade", idsByType.get("grade"), `id, student_id, score, created_at, grades!inner(id, status, school_id, academic_year_id, term_id, class_id, subject_id, assessment_id, date_recorded, created_by, classes(id, name), subjects(id, name), terms(id, name), schools:school_id(id, school_name), academic_years(id, year_label), assessments(id, name, maximum_marks), assessment_categories(id, name, marks))`),
-    loadHistoryLookup(client, "attendance", idsByType.get("attendance"), `id, status, created_at, student_id, attendance_id, attendance!inner(id, date, school_id, academic_year_id, term_id, class_id, subject_id, period_id, teacher_id, classes(name), academic_years(id, year_label), terms(id, name), subjects(name), periods(name), schools:school_id(id, school_name), profiles:teacher_id(full_name, role, teachers(staff_id)))`),
+    loadHistoryLookup(client, "attendance", idsByType.get("attendance"), `id, status, created_at, student_id, attendance_id, attendance!inner(id, date, school_id, academic_year_id, term_id, class_id, subject_id, period_id, teacher_id, classes(name), academic_years(id, year_label), terms(id, name), subjects(name), periods(name, start_time, end_time), schools:school_id(id, school_name), profiles:teacher_id(full_name, role, teachers(staff_id)))`),
     loadHistoryLookup(client, "fee", idsByType.get("fee"), `id, student_id, school_id, total_fees, total_paid, balance, currency_code, status, fee_breakdown, created_at, class_id, academic_year_id, term_id, classes(id, name), academic_years(id, year_label), terms(id, name)`),
   ]);
 
@@ -184,14 +197,19 @@ function historyLabels(type, row) {
     category_name: row.grades?.assessment_categories?.name ?? row.grades?.assessment_categories?.category_name,
     term_name: row.grades?.terms?.name, academic_year: row.grades?.academic_years?.year_label,
   };
-  if (type === "attendance") return {
-    status: row.status, created_at: row.created_at, date: row.attendance?.date,
-    school_name: row.attendance?.schools?.school_name, subject_name: row.attendance?.subjects?.name,
-    period_name: row.attendance?.periods?.name ?? row.attendance?.period?.name,
-    term_name: row.attendance?.terms?.name,
-    academic_year: row.attendance?.academic_years?.year_label, class_name: row.attendance?.classes?.name,
-    teacher_name: row.attendance?.profiles?.full_name,
-  };
+  if (type === "attendance") {
+    const periodObj = row.attendance?.periods ?? row.attendance?.period ?? null;
+    return {
+      status: row.status, created_at: row.created_at, date: row.attendance?.date,
+      school_name: row.attendance?.schools?.school_name, subject_name: row.attendance?.subjects?.name,
+      period_name: periodObj?.name,
+      period_start_time: periodObj?.start_time,
+      period_end_time: periodObj?.end_time,
+      term_name: row.attendance?.terms?.name,
+      academic_year: row.attendance?.academic_years?.year_label, class_name: row.attendance?.classes?.name,
+      teacher_name: row.attendance?.profiles?.full_name,
+    };
+  }
   return {
     total_fees: row.total_fees, total_paid: row.total_paid, balance: row.balance, currency_code: row.currency_code, status: row.status,
     fee_breakdown: row.fee_breakdown, class_name: row.classes?.name,
@@ -750,6 +768,45 @@ function renderHistoryTypeSection(type, rows) {
   `;
 }
 
+function formatHistoryPeriodClock(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  const match = text.match(/^(\d{1,2}):(\d{2})/);
+  if (match) return `${match[1].padStart(2, "0")}:${match[2]}`;
+  return text;
+}
+
+function formatAttendancePeriodTime(snapshot) {
+  const s = snapshot && typeof snapshot === "object" ? snapshot : {};
+  const explicitTime = pick(s, ["period_time", "time_slot"]);
+  if (explicitTime && typeof explicitTime !== "object") {
+    return String(explicitTime).trim();
+  }
+
+  const nestedPeriod =
+    s.period && typeof s.period === "object"
+      ? s.period
+      : s.periods && typeof s.periods === "object"
+        ? s.periods
+        : null;
+  const startRaw =
+    pick(s, ["period_start_time", "start_time"]) || nestedPeriod?.start_time || "";
+  const endRaw =
+    pick(s, ["period_end_time", "end_time"]) || nestedPeriod?.end_time || "";
+  const start = formatHistoryPeriodClock(startRaw);
+  const end = formatHistoryPeriodClock(endRaw);
+
+  if (start && end) return `${start} - ${end}`;
+  if (start || end) return start || end;
+
+  const fallbackName =
+    pick(s, ["period_name"]) ||
+    (typeof s.period === "string" ? s.period.trim() : "") ||
+    nestedPeriod?.name ||
+    "";
+  return fallbackName ? String(fallbackName) : "—";
+}
+
 function renderAttendanceTable(rows) {
   const body = rows
     .map((row) => {
@@ -764,7 +821,7 @@ function renderAttendanceTable(rows) {
         <td>${escapeHistoryHtml(row.termName || "—")}</td>
         <td>${escapeHistoryHtml(row.className || "—")}</td>
         <td>${escapeHistoryHtml(pick(s, ["subject_name", "subject"]) || "—")}</td>
-        <td>${escapeHistoryHtml(pick(s, ["period_name", "period"]) || "—")}</td>
+        <td>${escapeHistoryHtml(formatAttendancePeriodTime(s))}</td>
   <td><span class="status-pill ${statusClass(status)}">${escapeHistoryHtml(status)}</span></td>
   </tr>`;
     })
