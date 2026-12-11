@@ -240,25 +240,50 @@ async function loadStudentClassSchedule(classId, schoolId) {
     .select("name")
     .eq("id", classId);
 
+  let ttQuery = supabaseClient
+    .from("timetables")
+    .select("id, status, academic_year_id")
+    .eq("class_id", classId)
+    .eq("status", "Active");
+
+  let subjectsQuery = supabaseClient.from("subjects").select("id, name");
+  let periodsQuery = supabaseClient.from("periods").select("id, name, start_time, end_time");
+
   if (schoolId) {
     classQuery = classQuery.eq("school_id", schoolId);
+    ttQuery = ttQuery.eq("school_id", schoolId);
+    subjectsQuery = subjectsQuery.eq("school_id", schoolId);
+    periodsQuery = periodsQuery.eq("school_id", schoolId);
   }
 
-  const { data: classData, error: classError } = await classQuery.maybeSingle();
+  const [
+    { data: classData, error: classError },
+    { data: timetableTeachers, error: teachersError },
+    { data: timetables, error: ttErr },
+    subjectsRes,
+    periodsRes,
+  ] = await Promise.all([
+    classQuery.maybeSingle(),
+    supabaseClient.rpc("student_timetable_teacher_names", {
+      p_class_id: classId,
+    }),
+    ttQuery.order("created_at", { ascending: false }),
+    subjectsQuery,
+    periodsQuery,
+  ]);
+
   if (classError) throw classError;
+  if (teachersError) throw teachersError;
+  if (ttErr) {
+    console.error("Timetable Fetch Error:", ttErr);
+    throw ttErr;
+  }
+  if (subjectsRes.error) throw subjectsRes.error;
+  if (periodsRes.error) throw periodsRes.error;
 
   if (classData) {
     const classNameEl = document.getElementById("classNameDisplay");
     if (classNameEl) classNameEl.textContent = classData.name;
-  }
-
-  const { data: timetableTeachers, error: teachersError } =
-    await supabaseClient.rpc("student_timetable_teacher_names", {
-      p_class_id: classId,
-    });
-
-  if (teachersError) {
-    throw teachersError;
   }
 
   const teacherProfilesMap = new Map(
@@ -279,25 +304,6 @@ async function loadStudentClassSchedule(classId, schoolId) {
   }
 
   document.getElementById("classMetaBanner")?.classList.remove("hidden");
-
-  let ttQuery = supabaseClient
-    .from("timetables")
-    .select("id, status, academic_year_id")
-    .eq("class_id", classId)
-    .eq("status", "Active");
-
-  if (schoolId) {
-    ttQuery = ttQuery.eq("school_id", schoolId);
-  }
-
-  const { data: timetables, error: ttErr } = await ttQuery.order("created_at", {
-    ascending: false,
-  });
-
-  if (ttErr) {
-    console.error("Timetable Fetch Error:", ttErr);
-    throw ttErr;
-  }
 
   const activeTimetable =
     timetables?.find((t) => t.status?.toLowerCase() === "active") ||
@@ -321,13 +327,6 @@ async function loadStudentClassSchedule(classId, schoolId) {
     renderEmptyState("No timetable found.");
     return false;
   }
-
-  const [subjectsRes, periodsRes] = await Promise.all([
-    supabaseClient.from("subjects").select("id, name"),
-    supabaseClient.from("periods").select("id, name, start_time, end_time"),
-  ]);
-  if (subjectsRes.error) throw subjectsRes.error;
-  if (periodsRes.error) throw periodsRes.error;
 
   const subjectsMap = new Map((subjectsRes.data || []).map((s) => [s.id, s]));
   const periodsMap = new Map((periodsRes.data || []).map((p) => [p.id, p]));

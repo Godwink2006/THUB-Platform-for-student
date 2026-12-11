@@ -101,8 +101,7 @@ async function loadStudentAttendanceData(options = {}) {
       return;
     }
     if (refresh) window.studentTransferHistoryIndex = null;
-    const historyIndex = await window.getStudentTransferHistoryIndex(client);
-    await fetchStudentAttendanceRecords(user.id, historyIndex, client);
+    await fetchStudentAttendanceRecords(user.id, client);
     await window.studentPageCache?.write(MY_ATTENDANCE_CACHE_PAGE, user.id, {
       records: allAttendanceRecords,
       filterScope: "active_defaults",
@@ -129,11 +128,25 @@ async function loadStudentAttendanceData(options = {}) {
   }
 }
 
-async function fetchStudentAttendanceRecords(userId, historyIndex, client) {
-  const { data: attendanceRecords, error: recordsError } = await client
-    .from("attendance_records")
-    .select("id, status, created_at, student_id, attendance_id")
-    .eq("student_id", userId);
+async function fetchStudentAttendanceRecords(userId, client) {
+  const [
+    historyIndex,
+    { data: attendanceRecords, error: recordsError },
+    { data: attendanceCreators, error: attendanceCreatorsError },
+    studentRes,
+  ] = await Promise.all([
+    window.getStudentTransferHistoryIndex(client),
+    client
+      .from("attendance_records")
+      .select("id, status, created_at, student_id, attendance_id")
+      .eq("student_id", userId),
+    client.rpc("student_attendance_creator_names"),
+    client
+      .from("students")
+      .select("class_id")
+      .eq("id", userId)
+      .maybeSingle(),
+  ]);
 
   if (recordsError) throw recordsError;
 
@@ -199,9 +212,6 @@ async function fetchStudentAttendanceRecords(userId, historyIndex, client) {
     }));
 
   const teacherNameMap = new Map();
-  const { data: attendanceCreators, error: attendanceCreatorsError } = await client.rpc(
-    "student_attendance_creator_names",
-  );
   if (attendanceCreatorsError) {
     console.warn("Could not load attendance author names:", attendanceCreatorsError);
     // Keep teacher names available on deployments before the scoped lookup is installed.
@@ -236,31 +246,11 @@ async function fetchStudentAttendanceRecords(userId, historyIndex, client) {
       }
     }
   }
-  allAttendanceRecords = allAttendanceRecords.map((record) => ({
-    ...record,
-    attendance: {
-      ...record.attendance,
-      teacher_name: teacherNameMap.get(String(record.attendance.teacher_id)) || null,
-    },
-  }));
 
-  await enrichAttendanceActiveMetadata(client, userId);
-}
-
-async function enrichAttendanceActiveMetadata(client, userId) {
-  let currentClassId = "";
-  try {
-    const { data: studentData, error } = await client
-      .from("students")
-      .select("class_id")
-      .eq("id", userId)
-      .maybeSingle();
-    if (!error && studentData?.class_id) {
-      currentClassId = String(studentData.class_id);
-    }
-  } catch (error) {
-    console.warn("Could not load student current class:", error);
-  }
+  const currentClassId =
+    !studentRes?.error && studentRes?.data?.class_id
+      ? String(studentRes.data.class_id)
+      : "";
 
   allAttendanceRecords = allAttendanceRecords.map((record) => {
     const attendance = record.attendance;
@@ -269,6 +259,7 @@ async function enrichAttendanceActiveMetadata(client, userId) {
       ...record,
       attendance: {
         ...attendance,
+        teacher_name: teacherNameMap.get(String(attendance.teacher_id)) || null,
         classes: attendance.classes
           ? {
               ...attendance.classes,

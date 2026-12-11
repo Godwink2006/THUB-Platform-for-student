@@ -107,17 +107,41 @@ async function loadMyTransferHistory(options = {}) {
   }
 }
 
+function historyRecordNeedsEnrichment(type, record) {
+  const snapshot =
+    record?.record_snapshot && typeof record.record_snapshot === "object"
+      ? record.record_snapshot
+      : {};
+  const hasClass = Boolean(snapshot.history_class_name || snapshot.class_name);
+  const hasYear = Boolean(snapshot.history_academic_year || snapshot.academic_year || snapshot.year_label);
+  const hasTerm = Boolean(snapshot.history_term_name || snapshot.term_name || snapshot.term);
+
+  if (type === "grade") {
+    return !hasClass || !hasYear || !hasTerm || !snapshot.subject_name || !snapshot.assessment_name;
+  }
+  if (type === "attendance") {
+    return !hasClass || !hasYear || !hasTerm || !snapshot.subject_name;
+  }
+  if (type === "fee") {
+    return !hasClass || !hasYear || !hasTerm;
+  }
+  return false;
+}
+
 async function enrichStudentHistory(transfers, client) {
   const records = transfers.flatMap((transfer) => Array.isArray(transfer.records) ? transfer.records : []);
   const idsByType = new Map();
   for (const record of records) {
     const type = normalizeRecordType(record.record_type);
+    if (!historyRecordNeedsEnrichment(type, record)) continue;
     const id = record.record_snapshot?.id || record.source_record_id;
     if (id) {
       if (!idsByType.has(type)) idsByType.set(type, []);
       idsByType.get(type).push(String(id));
     }
   }
+
+  if (!idsByType.size) return transfers;
 
   const lookups = await Promise.all([
     loadHistoryLookup(client, "grade", idsByType.get("grade"), `id, student_id, score, created_at, grades!inner(id, status, school_id, academic_year_id, term_id, class_id, subject_id, assessment_id, date_recorded, created_by, classes(id, name), subjects(id, name), terms(id, name), schools:school_id(id, school_name), academic_years(id, year_label), assessments(id, name, maximum_marks), assessment_categories(id, name, marks))`),
