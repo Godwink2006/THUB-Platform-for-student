@@ -603,12 +603,6 @@ function getNavigationDirection(fromUrl, toUrl) {
 function initSmoothPageNavigation() {
   if (isLoginPage()) return;
 
-  const supportsCrossDocViewTransitions =
-    typeof CSS !== "undefined" &&
-    typeof CSS.supports === "function" &&
-    CSS.supports("view-transition-name", "none") &&
-    "onpageswap" in window;
-
   let storedDirection = "";
   try {
     storedDirection = sessionStorage.getItem(THUB_NAV_DIRECTION_KEY) || "";
@@ -619,37 +613,12 @@ function initSmoothPageNavigation() {
 
   if (storedDirection) {
     document.documentElement.dataset.navDirection = storedDirection;
-  }
-
-  if (!supportsCrossDocViewTransitions && storedDirection) {
-    const fallbackClass = `thub-fallback-enter-${storedDirection}`;
-    document.documentElement.classList.add(fallbackClass);
+    const enterClass = `thub-fallback-enter-${storedDirection}`;
+    document.documentElement.classList.add(enterClass);
     window.setTimeout(() => {
-      document.documentElement.classList.remove(fallbackClass);
+      document.documentElement.classList.remove(enterClass);
     }, 260);
   }
-
-  window.addEventListener("pageswap", (event) => {
-    const targetUrl = event.activation?.entry?.url;
-    if (!targetUrl) return;
-    const direction = getNavigationDirection(window.location.href, targetUrl);
-    document.documentElement.dataset.navDirection = direction;
-    try {
-      sessionStorage.setItem(THUB_NAV_DIRECTION_KEY, direction);
-    } catch {
-      // Ignore sessionStorage failures.
-    }
-  });
-
-  window.addEventListener("pagereveal", (event) => {
-    const fromUrl = event.activation?.from?.url;
-    if (fromUrl) {
-      document.documentElement.dataset.navDirection = getNavigationDirection(
-        fromUrl,
-        window.location.href,
-      );
-    }
-  });
 
   const prefetchedUrls = new Set();
   const prefetchDocument = (anchor) => {
@@ -715,14 +684,13 @@ function initSmoothPageNavigation() {
       // Ignore sessionStorage failures.
     }
 
-    if (supportsCrossDocViewTransitions) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
     event.preventDefault();
     document.documentElement.classList.add("thub-page-leaving");
     window.setTimeout(() => {
       window.location.href = parsed.href;
-    }, 95);
+    }, 90);
   });
 }
 

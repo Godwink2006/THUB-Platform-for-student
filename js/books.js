@@ -515,7 +515,7 @@ async function openStudentBookHistoryModal(bookId) {
         .single(),
       window.supabaseClient
         .from("book_borrowings")
-        .select(`id, status, borrowed_at, due_date, returned_at, notes, created_at, books ( title, book_code, description )`)
+        .select(`id, status, borrow_date, due_date, return_date, books ( title, book_code, description )`)
         .eq("book_id", bookId)
         .eq("borrower_id", user.id)
         .order("created_at", { ascending: false }),
