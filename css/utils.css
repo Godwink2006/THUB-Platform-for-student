@@ -1,5 +1,17 @@
+html {
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
+}
+
 body {
   background: #f6f5f5;
+}
+
+html.app-dark,
+html.app-dark body {
+  background: #111;
+  color: #fff;
+  color-scheme: dark;
 }
 
 body.student-app-page {
@@ -16,6 +28,7 @@ body.student-app-page {
 }
 
 .student-bottom-nav {
+  view-transition-name: student-bottom-nav;
   position: fixed;
   z-index: 1000;
   left: 50%;
@@ -233,4 +246,159 @@ a[class*="btn"] i,
 a[class*="btn"] .fa,
 a[class*="btn"] svg {
   color: inherit !important;
+}
+
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-group(student-bottom-nav) {
+  animation: none;
+}
+
+::view-transition-old(student-bottom-nav) {
+  display: none;
+}
+
+::view-transition-new(student-bottom-nav) {
+  animation: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+::view-transition-old(root) {
+  animation-name: thub-fade-out;
+}
+
+::view-transition-new(root) {
+  animation-name: thub-fade-in;
+}
+
+html[data-nav-direction="forward"]::view-transition-old(root) {
+  animation-name: thub-slide-out-left;
+}
+
+html[data-nav-direction="forward"]::view-transition-new(root) {
+  animation-name: thub-slide-in-right;
+}
+
+html[data-nav-direction="backward"]::view-transition-old(root) {
+  animation-name: thub-slide-out-right;
+}
+
+html[data-nav-direction="backward"]::view-transition-new(root) {
+  animation-name: thub-slide-in-left;
+}
+
+html.thub-fallback-enter-forward body.student-app-page > :not(.student-bottom-nav):not(.toast-container) {
+  animation: thub-slide-in-right 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.thub-fallback-enter-backward body.student-app-page > :not(.student-bottom-nav):not(.toast-container) {
+  animation: thub-slide-in-left 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.thub-fallback-enter-fade body.student-app-page > :not(.student-bottom-nav):not(.toast-container) {
+  animation: thub-fade-in 180ms ease-out;
+}
+
+html.thub-page-leaving body.student-app-page > :not(.student-bottom-nav):not(.toast-container) {
+  opacity: 0.72;
+  transition: opacity 110ms ease-out, transform 110ms ease-out;
+}
+
+html.thub-page-leaving[data-nav-direction="forward"] body.student-app-page > :not(.student-bottom-nav):not(.toast-container) {
+  transform: translateX(-14px);
+}
+
+html.thub-page-leaving[data-nav-direction="backward"] body.student-app-page > :not(.student-bottom-nav):not(.toast-container) {
+  transform: translateX(14px);
+}
+
+@keyframes thub-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes thub-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes thub-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes thub-slide-out-left {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-20px, 0, 0);
+  }
+}
+
+@keyframes thub-slide-in-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes thub-slide-out-right {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(20px, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+
+  html.thub-fallback-enter-forward body.student-app-page > :not(.student-bottom-nav):not(.toast-container),
+  html.thub-fallback-enter-backward body.student-app-page > :not(.student-bottom-nav):not(.toast-container),
+  html.thub-fallback-enter-fade body.student-app-page > :not(.student-bottom-nav):not(.toast-container),
+  html.thub-page-leaving body.student-app-page > :not(.student-bottom-nav):not(.toast-container) {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
 }

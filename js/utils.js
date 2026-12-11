@@ -6,6 +6,7 @@ function applySavedAppTheme() {
     localStorage.getItem("tHubDashboardTheme") ||
     "light";
   const isDark = savedTheme === "dark";
+  document.documentElement.classList.toggle("app-dark", isDark);
   document.body.classList.toggle("app-dark", isDark);
 
   const toggle = document.getElementById("appThemeToggle");
@@ -32,6 +33,7 @@ function applySavedAppTheme() {
   window.setAppTheme = (theme) => {
     const dark = theme === true || theme === "dark";
     localStorage.setItem(THUB_THEME_STORAGE_KEY, dark ? "dark" : "light");
+    document.documentElement.classList.toggle("app-dark", dark);
     document.body.classList.toggle("app-dark", dark);
     document.querySelectorAll(".app-theme-toggle").forEach((themeToggle) => {
       themeToggle.setAttribute("aria-pressed", String(dark));
@@ -72,6 +74,7 @@ function ensureAppThemeStylesheet() {
 }
 
 if (isLoginPage()) {
+  document.documentElement.classList.remove("app-dark");
   document.body.classList.remove("app-dark");
   document.querySelectorAll(".app-theme-toggle").forEach((toggle) => {
     toggle.remove();
@@ -399,6 +402,16 @@ window.forceLogout = async function () {
   await window.clearDevicePushSubscription?.();
   window.clearAuthContext?.();
   await window.studentPageCache?.clearAll();
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      const key = localStorage.key(i);
+      if (key?.startsWith("thubNotificationBadge:")) {
+        localStorage.removeItem(key);
+      }
+    }
+  } catch {
+    // Ignore storage cleanup errors.
+  }
   if (window.supabaseClient) {
     try {
       await window.supabaseClient.auth.signOut();
@@ -507,8 +520,213 @@ function ensureStudentBottomNavigation() {
     .join("");
 
   document.body.append(nav);
+  const cachedSessionUserId = getCachedSessionUserId();
+  if (cachedSessionUserId) {
+    try {
+      const cachedCount = localStorage.getItem(`thubNotificationBadge:${cachedSessionUserId}`);
+      if (cachedCount !== null) setNotificationBadgeCount(Number(cachedCount));
+    } catch {
+      // Ignore storage errors.
+    }
+  }
 }
 
+function getCachedSessionUserId() {
+  try {
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (!key || !key.startsWith("sb-") || !key.endsWith("-auth-token")) continue;
+      try {
+        const userId = JSON.parse(localStorage.getItem(key) || "null")?.user?.id;
+        if (userId) return String(userId);
+      } catch {
+        // Ignore malformed auth token entries.
+      }
+    }
+  } catch {
+    // Ignore storage access errors.
+  }
+  return "";
+}
+
+window.getCachedSessionUserId = getCachedSessionUserId;
+
+function setNotificationBadgeCount(count) {
+  const badge = document.getElementById("notificationBadge");
+  if (!badge) return;
+  const numericCount = Number(count);
+  if (!Number.isFinite(numericCount) || numericCount <= 0) {
+    badge.textContent = "";
+    badge.hidden = true;
+    return;
+  }
+  badge.textContent = numericCount >= 100 ? "99+" : String(numericCount);
+  badge.hidden = false;
+}
+
+const THUB_NAV_DIRECTION_KEY = "thubNavDirection";
+const THUB_NAV_PAGE_ORDER = {
+  "dashboard.html": 0,
+  "academics.html": 1,
+  "my-attendance.html": 1.5,
+  "my-fees.html": 1.5,
+  "my-grades.html": 1.5,
+  "my-history.html": 1.5,
+  "my-timetable.html": 1.5,
+  "books.html": 2,
+  "notifications.html": 3,
+  "settings.html": 4,
+  "my-profile.html": 4.5,
+  "school-information.html": 4.5,
+};
+
+function getPageFileName(urlOrPath) {
+  try {
+    const parsed = new URL(urlOrPath, window.location.origin);
+    return parsed.pathname.split("/").pop().toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function getNavigationDirection(fromUrl, toUrl) {
+  const fromFile = getPageFileName(fromUrl);
+  const toFile = getPageFileName(toUrl);
+  const fromOrder = THUB_NAV_PAGE_ORDER[fromFile];
+  const toOrder = THUB_NAV_PAGE_ORDER[toFile];
+  if (typeof fromOrder === "number" && typeof toOrder === "number" && fromOrder !== toOrder) {
+    return toOrder > fromOrder ? "forward" : "backward";
+  }
+  return "fade";
+}
+
+function initSmoothPageNavigation() {
+  if (isLoginPage()) return;
+
+  const supportsCrossDocViewTransitions =
+    typeof CSS !== "undefined" &&
+    typeof CSS.supports === "function" &&
+    CSS.supports("view-transition-name", "none") &&
+    "onpageswap" in window;
+
+  let storedDirection = "";
+  try {
+    storedDirection = sessionStorage.getItem(THUB_NAV_DIRECTION_KEY) || "";
+    sessionStorage.removeItem(THUB_NAV_DIRECTION_KEY);
+  } catch {
+    storedDirection = "";
+  }
+
+  if (storedDirection) {
+    document.documentElement.dataset.navDirection = storedDirection;
+  }
+
+  if (!supportsCrossDocViewTransitions && storedDirection) {
+    const fallbackClass = `thub-fallback-enter-${storedDirection}`;
+    document.documentElement.classList.add(fallbackClass);
+    window.setTimeout(() => {
+      document.documentElement.classList.remove(fallbackClass);
+    }, 260);
+  }
+
+  window.addEventListener("pageswap", (event) => {
+    const targetUrl = event.activation?.entry?.url;
+    if (!targetUrl) return;
+    const direction = getNavigationDirection(window.location.href, targetUrl);
+    document.documentElement.dataset.navDirection = direction;
+    try {
+      sessionStorage.setItem(THUB_NAV_DIRECTION_KEY, direction);
+    } catch {
+      // Ignore sessionStorage failures.
+    }
+  });
+
+  window.addEventListener("pagereveal", (event) => {
+    const fromUrl = event.activation?.from?.url;
+    if (fromUrl) {
+      document.documentElement.dataset.navDirection = getNavigationDirection(
+        fromUrl,
+        window.location.href,
+      );
+    }
+  });
+
+  const prefetchedUrls = new Set();
+  const prefetchDocument = (anchor) => {
+    if (!(anchor instanceof HTMLAnchorElement)) return;
+    if (!anchor.href || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+    try {
+      const target = new URL(anchor.href, window.location.origin);
+      if (target.origin !== window.location.origin) return;
+      if (target.pathname === window.location.pathname) return;
+      if (!target.pathname.toLowerCase().endsWith(".html")) return;
+      if (prefetchedUrls.has(target.href)) return;
+      prefetchedUrls.add(target.href);
+
+      const link = document.createElement("link");
+      link.rel = "prefetch";
+      link.as = "document";
+      link.href = target.href;
+      document.head.append(link);
+    } catch {
+      // Ignore invalid URLs.
+    }
+  };
+
+  ["pointerenter", "touchstart", "focusin"].forEach((eventName) => {
+    document.addEventListener(
+      eventName,
+      (event) => {
+        const target = event.target;
+        const anchor = target instanceof Element ? target.closest("a[href]") : null;
+        if (anchor) prefetchDocument(anchor);
+      },
+      { passive: true },
+    );
+  });
+
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const target = event.target;
+    const anchor = target instanceof Element ? target.closest("a[href]") : null;
+    if (!(anchor instanceof HTMLAnchorElement)) return;
+    if (anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+
+    let parsed;
+    try {
+      parsed = new URL(anchor.href, window.location.origin);
+    } catch {
+      return;
+    }
+    if (parsed.origin !== window.location.origin) return;
+    if (parsed.pathname === window.location.pathname && parsed.hash) return;
+    if (parsed.href === window.location.href) {
+      event.preventDefault();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    const direction = getNavigationDirection(window.location.href, parsed.href);
+    document.documentElement.dataset.navDirection = direction;
+    try {
+      sessionStorage.setItem(THUB_NAV_DIRECTION_KEY, direction);
+    } catch {
+      // Ignore sessionStorage failures.
+    }
+
+    if (supportsCrossDocViewTransitions) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+    event.preventDefault();
+    document.documentElement.classList.add("thub-page-leaving");
+    window.setTimeout(() => {
+      window.location.href = parsed.href;
+    }, 95);
+  });
+}
+
+initSmoothPageNavigation();
 ensureStudentBottomNavigation();
 initStudentNotificationBadge();
 
@@ -583,13 +801,23 @@ async function refreshStudentNotificationBadge(userId = null) {
   }
 
   const count = data?.length || 0;
-  badge.textContent = count >= 100 ? "99+" : String(count);
-  badge.hidden = count === 0;
+  setNotificationBadgeCount(count);
+  try {
+    localStorage.setItem(`thubNotificationBadge:${userId}`, String(count));
+  } catch {
+    // Ignore storage errors.
+  }
 }
 
 window.refreshStudentNotificationBadge = refreshStudentNotificationBadge;
 
 window.addEventListener("pageshow", async (event) => {
+  document.documentElement.classList.remove(
+    "thub-page-leaving",
+    "thub-fallback-enter-forward",
+    "thub-fallback-enter-backward",
+    "thub-fallback-enter-fade",
+  );
   if (
     event.persisted ||
     (window.performance && window.performance.navigation.type === 2)

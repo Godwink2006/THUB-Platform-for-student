@@ -31,12 +31,10 @@ function getPushNotificationErrorMessage(error, fallback) {
 }
 
 async function initSettingsPage() {
-  await window.studentPageCache?.ready;
   const containerEl = document.getElementById("settingsContainer");
   document
     .getElementById("refreshSettingsSchool")
     ?.addEventListener("click", () => loadSettingsSchoolHeader({ refresh: true }));
-  void loadSettingsSchoolHeader();
 
   try {
     if (containerEl) {
@@ -87,11 +85,18 @@ async function initSettingsPage() {
         if (event.target.id === "clearDataDialog") closeClearDataDialog();
       });
       document.addEventListener("keydown", handleClearDataDialogKeydown);
-
     }
   } catch (err) {
     console.error("Initialization error:", err);
   }
+
+  await window.studentPageCache?.ready;
+  const sessionUserId = window.getCachedSessionUserId?.();
+  const cached = sessionUserId
+    ? window.studentPageCache?.read(SETTINGS_CACHE_PAGE, sessionUserId)
+    : null;
+  if (cached?.data) renderSettingsSchoolHeader(cached.data);
+  void loadSettingsSchoolHeader();
 }
 
 document.addEventListener("DOMContentLoaded", initSettingsPage);

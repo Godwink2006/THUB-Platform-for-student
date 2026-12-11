@@ -100,12 +100,15 @@ async function loadAcademicsProfile(options = {}) {
 }
 
 async function initAcademicsPage() {
-  await window.studentPageCache?.ready;
   const containerEl = document.getElementById("academicsContainer");
   if (!containerEl) return;
   renderAcademicsLinks(containerEl);
 
-  const cached = window.studentPageCache?.readLast(ACADEMICS_CACHE_PAGE);
+  await window.studentPageCache?.ready;
+  const sessionUserId = window.getCachedSessionUserId?.();
+  const cached = sessionUserId
+    ? window.studentPageCache?.read(ACADEMICS_CACHE_PAGE, sessionUserId)
+    : null;
   if (cached?.data) renderAcademicsProfile(cached.data);
 
   document

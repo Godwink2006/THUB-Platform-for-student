@@ -14,16 +14,21 @@ document.addEventListener("DOMContentLoaded", async () => {
   let loading = false;
   let nextOffset = 0;
   let hasMoreNotifications = false;
+  let userId = window.getCachedSessionUserId?.() || "";
 
-  const {
-    data: { session },
-    error: sessionError,
-  } = await window.supabaseClient.auth.getSession();
-  if (sessionError || !session) {
-    window.location.href = "/index.html";
-    return;
+  function restoreCachedNotificationsForUser(targetUserId) {
+    if (!targetUserId) return false;
+    const cached = window.studentPageCache?.read(NOTIFICATIONS_CACHE_PAGE, targetUserId);
+    if (!Array.isArray(cached?.data?.items)) return false;
+    notificationsData = cached.data.items;
+    nextOffset = Number.isInteger(cached.data.nextOffset)
+      ? cached.data.nextOffset
+      : notificationsData.length;
+    hasMoreNotifications = cached.data.hasMore === true;
+    return true;
   }
-  const userId = session.user.id;
+
+  const preRestoredFromCache = restoreCachedNotificationsForUser(userId);
 
   async function saveNotificationsCache() {
     await window.studentPageCache?.write(NOTIFICATIONS_CACHE_PAGE, userId, {
@@ -260,14 +265,30 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
+  if (preRestoredFromCache) {
+    renderNotifications();
+  }
+
+  const {
+    data: { session },
+    error: sessionError,
+  } = await window.supabaseClient.auth.getSession();
+  if (sessionError || !session) {
+    window.location.href = "/index.html";
+    return;
+  }
+  userId = session.user.id;
+
   const cached = window.studentPageCache?.read(NOTIFICATIONS_CACHE_PAGE, userId);
   if (Array.isArray(cached?.data?.items)) {
-    notificationsData = cached.data.items;
-    nextOffset = Number.isInteger(cached.data.nextOffset)
-      ? cached.data.nextOffset
-      : notificationsData.length;
-    hasMoreNotifications = cached.data.hasMore === true;
-    renderNotifications();
+    if (!preRestoredFromCache) {
+      notificationsData = cached.data.items;
+      nextOffset = Number.isInteger(cached.data.nextOffset)
+        ? cached.data.nextOffset
+        : notificationsData.length;
+      hasMoreNotifications = cached.data.hasMore === true;
+      renderNotifications();
+    }
     if (typeof cached.data.hasMore !== "boolean") void fetchNotifications();
   } else {
     await fetchNotifications();

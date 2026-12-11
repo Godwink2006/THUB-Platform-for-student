@@ -38,8 +38,24 @@ function setDashboardRefreshState(isRefreshing) {
     : '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
 }
 
+function restoreCachedDashboard() {
+  const sessionUserId = window.getCachedSessionUserId?.();
+  const cached = sessionUserId
+    ? window.studentPageCache?.read(DASHBOARD_CACHE_PAGE, sessionUserId)
+    : null;
+  if (!cached?.data) return false;
+
+  renderDashboardData({
+    profile: cached.data.profile || {},
+    attendance: cached.data.attendance?.scope === "active_year" ? cached.data.attendance : null,
+    announcements: cached.data.announcements || null,
+  });
+  return true;
+}
+
 async function initializeStudentDashboard() {
   await window.studentPageCache?.ready;
+  restoreCachedDashboard();
   document
     .getElementById("refreshDashboard")
     ?.addEventListener("click", () => loadStudentDashboard({ refresh: true }));
