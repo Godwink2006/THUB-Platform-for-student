@@ -109,7 +109,7 @@ html.announcement-delete-open body {
   flex-direction: column;
   gap: 14px;
   overflow-y: auto;
-  height: 300px;
+  height: 450px;
 }
 
 .dashboard-inline-error {
