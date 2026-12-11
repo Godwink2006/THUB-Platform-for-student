@@ -120,12 +120,7 @@ function renderSettingsSchoolHeader(school = {}) {
 }
 
 function setSettingsRefreshState(isRefreshing) {
-  const button = document.getElementById("refreshSettingsSchool");
-  if (!button) return;
-  button.disabled = isRefreshing;
-  button.innerHTML = isRefreshing
-    ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>'
-    : '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+  window.setStudentRefreshButtonState?.("refreshSettingsSchool", isRefreshing);
 }
 
 async function loadSettingsSchoolHeader(options = {}) {
@@ -182,7 +177,7 @@ async function loadSettingsSchoolHeader(options = {}) {
       renderSettingsSchoolHeader();
     }
   } finally {
-    if (refresh) setSettingsRefreshState(false);
+    if (refresh) await window.finishStudentRefreshButton?.("refreshSettingsSchool");
   }
 }
 

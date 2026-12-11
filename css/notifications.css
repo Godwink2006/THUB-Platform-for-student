@@ -518,13 +518,18 @@ body.app-dark .notifications-next-button:hover:not(:disabled) {
 }
 
 @media screen and (max-width: 390px) {
-  .notifications-refresh-button span {
+  .notifications-refresh-button:not(.is-refreshing) span {
     display: none;
   }
 
-  .notifications-refresh-button {
+  .notifications-refresh-button:not(.is-refreshing) {
     width: 38px;
     padding: 0;
+  }
+
+  .notifications-refresh-button.is-refreshing {
+    width: auto;
+    padding: 0 9px;
   }
 
   #markAllReadBtn {

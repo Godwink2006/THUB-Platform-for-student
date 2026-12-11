@@ -185,8 +185,7 @@ async function initializeBooksPage(options = {}) {
   const refreshButton = document.getElementById("refreshBooksCatalog");
   if (allCatalogBooks.length === 0) showBooksCatalogLoading();
   if (forceCatalogRefresh && refreshButton) {
-    refreshButton.disabled = true;
-    refreshButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>';
+    window.setStudentRefreshButtonState?.(refreshButton, true);
   }
 
   try {
@@ -282,8 +281,7 @@ async function initializeBooksPage(options = {}) {
   } finally {
     booksAccessLoading = false;
     if (forceCatalogRefresh && refreshButton) {
-      refreshButton.disabled = false;
-      refreshButton.innerHTML = '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+      await window.finishStudentRefreshButton?.(refreshButton);
     }
   }
 }

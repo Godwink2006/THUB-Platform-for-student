@@ -39,10 +39,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function setRefreshState(isRefreshing) {
-    refreshBtn.disabled = isRefreshing;
-    refreshBtn.innerHTML = isRefreshing
-      ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing</span>'
-      : '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+    window.setStudentRefreshButtonState?.(refreshBtn, isRefreshing);
   }
 
   async function fetchNotifications(options = {}) {
@@ -79,7 +76,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     } finally {
       loading = false;
-      if (showRefreshState) setRefreshState(false);
+      if (showRefreshState) await window.finishStudentRefreshButton?.(refreshBtn);
     }
   }
 

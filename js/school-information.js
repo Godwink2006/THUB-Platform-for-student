@@ -135,13 +135,7 @@ function restoreCachedSchoolInformation() {
 }
 
 function setSchoolInformationRefreshState(isRefreshing) {
-  const button = document.getElementById("refreshSchoolInformation");
-  if (!button) return;
-  button.disabled = isRefreshing;
-  button.setAttribute("aria-busy", String(isRefreshing));
-  button.innerHTML = isRefreshing
-    ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>'
-    : '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+  window.setStudentRefreshButtonState?.("refreshSchoolInformation", isRefreshing);
 }
 
 async function loadSchoolProfile(options = {}) {
@@ -149,6 +143,7 @@ async function loadSchoolProfile(options = {}) {
   if (refresh) setSchoolInformationRefreshState(true);
 
   try {
+    if (refresh) await window.getAuthContext?.(true);
     const user = schoolInformationUser;
     if (!user) {
       window.studentPageCache?.clearLast(SCHOOL_INFORMATION_CACHE_PAGE);
@@ -191,7 +186,7 @@ async function loadSchoolProfile(options = {}) {
     showSchoolInformationMessage(schoolInformationErrorMessage(err), "error");
     return false;
   } finally {
-    if (refresh) setSchoolInformationRefreshState(false);
+    if (refresh) await window.finishStudentRefreshButton?.("refreshSchoolInformation");
   }
 }
 

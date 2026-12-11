@@ -30,12 +30,7 @@ function renderDashboardData(data = {}) {
 }
 
 function setDashboardRefreshState(isRefreshing) {
-  const button = document.getElementById("refreshDashboard");
-  if (!button) return;
-  button.disabled = isRefreshing;
-  button.innerHTML = isRefreshing
-    ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>'
-    : '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+  window.setStudentRefreshButtonState?.("refreshDashboard", isRefreshing);
 }
 
 function restoreCachedDashboard() {
@@ -63,11 +58,11 @@ async function initializeStudentDashboard() {
 }
 
 async function loadStudentDashboard(options = {}) {
-  await window.studentPageCache?.ready;
   if (dashboardLoading) return;
   dashboardLoading = true;
   const refresh = options.refresh === true;
   if (refresh) setDashboardRefreshState(true);
+  await window.studentPageCache?.ready;
   const preview = document.getElementById("announcementPreviewContainer");
 
   try {
@@ -155,7 +150,7 @@ async function loadStudentDashboard(options = {}) {
     }
   } finally {
     dashboardLoading = false;
-    if (refresh) setDashboardRefreshState(false);
+    if (refresh) await window.finishStudentRefreshButton?.("refreshDashboard");
   }
 }
 

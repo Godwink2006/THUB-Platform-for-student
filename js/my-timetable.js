@@ -50,13 +50,7 @@ function restoreCachedTimetable() {
 }
 
 function setTimetableRefreshState(isRefreshing) {
-  const button = document.getElementById("refreshMyTimetable");
-  if (!button) return;
-  button.disabled = isRefreshing;
-  button.setAttribute("aria-busy", String(isRefreshing));
-  button.innerHTML = isRefreshing
-    ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>'
-    : '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+  window.setStudentRefreshButtonState?.("refreshMyTimetable", isRefreshing);
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -185,7 +179,7 @@ async function initMyTimetable(options = {}) {
     renderEmptyState(window.getSupabaseErrorMessage?.(err, "Failed to load timetable schedule."));
   } finally {
     timetableAccessLoading = false;
-    if (forceRefresh) setTimetableRefreshState(false);
+    if (forceRefresh) await window.finishStudentRefreshButton?.("refreshMyTimetable");
   }
 }
 

@@ -86,13 +86,7 @@ function restoreCachedStudentGrades() {
 }
 
 function setGradesRefreshState(isRefreshing) {
-  const button = document.getElementById("refreshStudentGrades");
-  if (!button) return;
-  button.disabled = isRefreshing;
-  button.setAttribute("aria-busy", String(isRefreshing));
-  button.innerHTML = isRefreshing
-    ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>'
-    : '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+  window.setStudentRefreshButtonState?.("refreshStudentGrades", isRefreshing);
 }
 
 async function loadStudentGradeData(options = {}) {
@@ -286,7 +280,7 @@ async function loadStudentGradeData(options = {}) {
     }
   } finally {
     gradesLoading = false;
-    if (refresh) setGradesRefreshState(false);
+    if (refresh) await window.finishStudentRefreshButton?.("refreshStudentGrades");
   }
 }
 

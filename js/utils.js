@@ -1240,3 +1240,42 @@ window.sendNotification = async function (
     return { success: false, error: err };
   }
 };
+
+window.setStudentRefreshButtonState = function (buttonOrId, isRefreshing) {
+  const button =
+    typeof buttonOrId === "string"
+      ? document.getElementById(buttonOrId)
+      : buttonOrId;
+  if (!button) return;
+
+  if (isRefreshing) {
+    button.dataset.refreshStartedAt = String(Date.now());
+  } else {
+    delete button.dataset.refreshStartedAt;
+  }
+
+  button.disabled = isRefreshing;
+  button.setAttribute("aria-busy", String(isRefreshing));
+  button.classList.toggle("is-refreshing", isRefreshing);
+  button.innerHTML = isRefreshing
+    ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>'
+    : '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+};
+
+window.finishStudentRefreshButton = async function (buttonOrId, minDurationMs = 350) {
+  const button =
+    typeof buttonOrId === "string"
+      ? document.getElementById(buttonOrId)
+      : buttonOrId;
+  if (!button) return;
+
+  const startedAt = Number(button.dataset.refreshStartedAt || 0);
+  if (startedAt > 0) {
+    const remaining = minDurationMs - (Date.now() - startedAt);
+    if (remaining > 0) {
+      await new Promise((resolve) => window.setTimeout(resolve, remaining));
+    }
+  }
+
+  window.setStudentRefreshButtonState(button, false);
+};

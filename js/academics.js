@@ -32,13 +32,9 @@ function renderAcademicsProfile(data) {
 }
 
 async function loadAcademicsProfile(options = {}) {
-  await window.studentPageCache?.ready;
   const refresh = options.refresh === true;
-  const refreshButton = document.getElementById("refreshAcademics");
-  if (refresh && refreshButton) {
-    refreshButton.disabled = true;
-    refreshButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>';
-  }
+  if (refresh) window.setStudentRefreshButtonState?.("refreshAcademics", true);
+  await window.studentPageCache?.ready;
 
   try {
     const client = window.supabaseClient;
@@ -92,10 +88,7 @@ async function loadAcademicsProfile(options = {}) {
       );
     }
   } finally {
-    if (refresh && refreshButton) {
-      refreshButton.disabled = false;
-      refreshButton.innerHTML = '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
-    }
+    if (refresh) await window.finishStudentRefreshButton?.("refreshAcademics");
   }
 }
 

@@ -55,13 +55,7 @@ function restoreCachedTransferHistory() {
 }
 
 function setHistoryRefreshState(isRefreshing) {
-  const button = document.getElementById("refreshTransferHistory");
-  if (!button) return;
-  button.disabled = isRefreshing;
-  button.setAttribute("aria-busy", String(isRefreshing));
-  button.innerHTML = isRefreshing
-    ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>'
-    : '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+  window.setStudentRefreshButtonState?.("refreshTransferHistory", isRefreshing);
 }
 
 async function loadMyTransferHistory(options = {}) {
@@ -103,7 +97,7 @@ async function loadMyTransferHistory(options = {}) {
       `<div class="history-empty history-error"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><h2>History could not be loaded</h2><p>${message}</p></div>`;
   } finally {
     historyAccessLoading = false;
-    if (refresh) setHistoryRefreshState(false);
+    if (refresh) await window.finishStudentRefreshButton?.("refreshTransferHistory");
   }
 }
 

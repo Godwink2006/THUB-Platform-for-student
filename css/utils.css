@@ -402,3 +402,8 @@ html.thub-page-leaving[data-nav-direction="backward"] body.student-app-page > :n
     transform: none !important;
   }
 }
+
+button.is-refreshing {
+  cursor: wait !important;
+  opacity: 0.85;
+}

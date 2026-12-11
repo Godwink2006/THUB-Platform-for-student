@@ -179,20 +179,14 @@ function cachedProfileMatchesSession(cachedUserId) {
 }
 
 function setMyProfileRefreshState(isRefreshing) {
-  const button = document.getElementById("refreshMyProfile");
-  if (!button) return;
-  button.disabled = isRefreshing;
-  button.setAttribute("aria-busy", String(isRefreshing));
-  button.innerHTML = isRefreshing
-    ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>'
-    : '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+  window.setStudentRefreshButtonState?.("refreshMyProfile", isRefreshing);
 }
 
 async function loadMyProfile(options = {}) {
-  await window.studentPageCache?.ready;
   const refresh = options.refresh === true;
   const showProgress = options.showProgress !== false;
   if (refresh && showProgress) setMyProfileRefreshState(true);
+  await window.studentPageCache?.ready;
 
   try {
     const authCtx = await window.getAuthContext?.(refresh);
@@ -253,7 +247,7 @@ async function loadMyProfile(options = {}) {
     showMyProfileError(error, "profile", "load");
     return false;
   } finally {
-    if (refresh && showProgress) setMyProfileRefreshState(false);
+    if (refresh && showProgress) await window.finishStudentRefreshButton?.("refreshMyProfile");
   }
 }
 

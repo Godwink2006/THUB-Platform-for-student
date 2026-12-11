@@ -55,13 +55,7 @@ function restoreCachedStudentFees() {
 }
 
 function setFeeRefreshState(isRefreshing) {
-  const button = document.getElementById("refreshStudentFees");
-  if (!button) return;
-  button.disabled = isRefreshing;
-  button.setAttribute("aria-busy", String(isRefreshing));
-  button.innerHTML = isRefreshing
-    ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>'
-    : '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+  window.setStudentRefreshButtonState?.("refreshStudentFees", isRefreshing);
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -169,7 +163,7 @@ async function loadStudentFees(options = {}) {
     }
   } finally {
     feeAccessLoading = false;
-    if (refresh) setFeeRefreshState(false);
+    if (refresh) await window.finishStudentRefreshButton?.("refreshStudentFees");
   }
 }
 

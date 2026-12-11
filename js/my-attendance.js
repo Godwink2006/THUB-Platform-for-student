@@ -73,13 +73,7 @@ function restoreCachedAttendance() {
 }
 
 function setAttendanceRefreshState(isRefreshing) {
-  const button = document.getElementById("refreshStudentAttendance");
-  if (!button) return;
-  button.disabled = isRefreshing;
-  button.setAttribute("aria-busy", String(isRefreshing));
-  button.innerHTML = isRefreshing
-    ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>'
-    : '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+  window.setStudentRefreshButtonState?.("refreshStudentAttendance", isRefreshing);
 }
 
 async function loadStudentAttendanceData(options = {}) {
@@ -124,7 +118,7 @@ async function loadStudentAttendanceData(options = {}) {
     );
   } finally {
     attendanceLoading = false;
-    if (refresh) setAttendanceRefreshState(false);
+    if (refresh) await window.finishStudentRefreshButton?.("refreshStudentAttendance");
   }
 }
 
