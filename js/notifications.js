@@ -52,6 +52,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     try {
+      if (showRefreshState) await window.getAuthContext?.(true);
       const { data, error } = await window.supabaseClient
         .from("notifications")
         .select("*")
@@ -66,6 +67,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       hasMoreNotifications = firstPage.length > NOTIFICATIONS_PAGE_SIZE;
       await saveNotificationsCache();
       renderNotifications();
+      if (showRefreshState) void window.refreshStudentNotificationBadge?.(userId);
     } catch (err) {
       console.error("Error fetching notifications:", err);
       if (!notificationsData.length) {
