@@ -321,7 +321,7 @@ async function loadBookCatalog(options = {}) {
       .from("books")
       .select(
         `
-        *,
+        id, title, author, book_code, description, cover_image_url, shelf_location, available_copies,
         departments ( name )
       `,
       )
@@ -502,26 +502,28 @@ async function openStudentBookHistoryModal(bookId) {
   }
 
   try {
-    const {
-      data: { user },
-      error: authError,
-    } = await window.supabaseClient.auth.getUser();
-    if (authError || !user) throw new Error("Not authenticated");
+    const authCtx = await window.getAuthContext?.();
+    const user = authCtx?.user || null;
+    if (authCtx?.authError || !user) throw new Error("Not authenticated");
 
-    const { data: profile, error: profileError } = await window.supabaseClient
-      .from("profiles")
-      .select("id, full_name, email, photo_url, students(student_id)")
-      .eq("id", user.id)
-      .single();
+    const [
+      { data: profile, error: profileError },
+      { data: history, error },
+    ] = await Promise.all([
+      window.supabaseClient
+        .from("profiles")
+        .select("id, full_name, email, photo_url, students(student_id)")
+        .eq("id", user.id)
+        .single(),
+      window.supabaseClient
+        .from("book_borrowings")
+        .select(`id, status, borrowed_at, due_date, returned_at, notes, created_at, books ( title, book_code, description )`)
+        .eq("book_id", bookId)
+        .eq("borrower_id", user.id)
+        .order("created_at", { ascending: false }),
+    ]);
+
     if (profileError) throw profileError;
-
-    const { data: history, error } = await window.supabaseClient
-      .from("book_borrowings")
-      .select(`*, books ( title, book_code, description )`)
-      .eq("book_id", bookId)
-      .eq("borrower_id", user.id)
-      .order("created_at", { ascending: false });
-
     if (error) throw error;
 
     if (!historyContainer) return;

@@ -1,6 +1,8 @@
 let cachedStudentGrades = [];
 let cachedStudentGradeCreators = new Map();
 let studentTerms = [];
+let studentEnrollments = [];
+let studentEnrollmentsLoaded = false;
 let activeStudentClassId = "";
 const MY_GRADES_CACHE_PAGE = "my-grades";
 let gradesStudentId = null;
@@ -74,6 +76,8 @@ function restoreCachedStudentGrades() {
   gradesStudentId = cached.userId;
   cachedStudentGrades = cached.data.grades;
   studentTerms = cached.data.terms;
+  studentEnrollments = Array.isArray(cached.data.enrollments) ? cached.data.enrollments : [];
+  studentEnrollmentsLoaded = Array.isArray(cached.data.enrollments);
   cachedStudentGradeCreators = new Map(cached.data.creators);
   activeStudentClassId = String(cached.data.activeClassId || "");
   setupStudentGradeFilters();
@@ -109,12 +113,23 @@ async function loadStudentGradeData(options = {}) {
     }
     gradesStudentId = user.id;
     if (refresh) window.studentTransferHistoryIndex = null;
+    const schoolId = authCtx?.profile?.school_id || "";
+
+    let enrollmentQuery = client
+      .from("student_enrollments")
+      .select("academic_year_id, term_id, enrollment_status")
+      .eq("student_id", user.id);
+    if (schoolId) {
+      enrollmentQuery = enrollmentQuery.eq("school_id", schoolId);
+    }
 
     const [
       { data: studentData },
       historyIndex,
       { data, error },
       { data: gradeCreators, error: gradeCreatorsError },
+      termsRes,
+      enrollmentsRes,
     ] = await Promise.all([
       client.from("students").select("class_id").eq("id", user.id).maybeSingle(),
       window.getStudentTransferHistoryIndex(client),
@@ -148,6 +163,13 @@ async function loadStudentGradeData(options = {}) {
         .eq("grades.status", "submitted")
         .order("created_at", { ascending: false }),
       client.rpc("student_grade_creator_names"),
+      schoolId
+        ? client
+            .from("terms")
+            .select("id, name, academic_year_id")
+            .eq("school_id", schoolId)
+        : Promise.resolve({ data: null, error: null }),
+      enrollmentQuery,
     ]);
 
     if (error) throw error;
@@ -205,6 +227,11 @@ async function loadStudentGradeData(options = {}) {
       }
     }
 
+    if (!enrollmentsRes?.error) {
+      studentEnrollments = enrollmentsRes?.data || [];
+      studentEnrollmentsLoaded = true;
+    }
+
     const gradeYearIds = [
       ...new Set(
         cachedStudentGrades
@@ -215,7 +242,9 @@ async function loadStudentGradeData(options = {}) {
     ];
 
     studentTerms = [];
-    if (gradeYearIds.length) {
+    if (Array.isArray(termsRes?.data) && !termsRes?.error) {
+      studentTerms = termsRes.data;
+    } else if (gradeYearIds.length) {
       const { data: terms, error: termsError } = await client
         .from("terms")
         .select("id, name, academic_year_id")
@@ -234,6 +263,7 @@ async function loadStudentGradeData(options = {}) {
     await window.studentPageCache?.write(MY_GRADES_CACHE_PAGE, user.id, {
       grades: cachedStudentGrades,
       terms: studentTerms,
+      enrollments: studentEnrollments,
       creators: [...cachedStudentGradeCreators.entries()],
       activeClassId: activeStudentClassId,
       filterScope: "active_defaults",
@@ -413,6 +443,19 @@ async function loadStudentStatusForTerm(studentId, academicYearId, termId) {
   if (!termId) {
     badge.textContent = "No term";
     badge.className = "status-badge normal";
+    return;
+  }
+
+  if (studentEnrollmentsLoaded) {
+    const matched = studentEnrollments.find(
+      (enrollment) =>
+        (window.filterSelectionMatches?.(academicYearId, enrollment.academic_year_id, []) ??
+          String(enrollment.academic_year_id) === String(academicYearId)) &&
+        String(enrollment.term_id) === String(termId),
+    );
+    const status = matched?.enrollment_status || "Normal";
+    badge.textContent = status;
+    badge.className = `status-badge ${String(status).toLowerCase()}`;
     return;
   }
 

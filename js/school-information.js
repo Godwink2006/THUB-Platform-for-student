@@ -210,15 +210,34 @@ document.addEventListener("DOMContentLoaded", async () => {
   const restoredFromCache = restoreCachedSchoolInformation();
   if (restoredFromCache && refreshButton) refreshButton.disabled = true;
 
+  const [accessRes, schoolRes] = await Promise.all([
+    checkStudentAccess()
+      .then((value) => ({ ok: true, value }))
+      .catch((error) => ({ ok: false, error })),
+    (async () => {
+      const authCtx = await window.getAuthContext?.();
+      const user = authCtx?.user;
+      const schoolId = authCtx?.profile?.school_id;
+      if (!user || !schoolId) return null;
+      const cached = window.studentPageCache?.read(SCHOOL_INFORMATION_CACHE_PAGE, user.id);
+      if (cached?.data?.schoolId === schoolId) return null;
+      return window.supabaseClient
+        .from("schools")
+        .select("school_name, school_motto, logo_url, email, alternative_phone, website, address, city, country, principal_name, principal_email, principal_phone, school_type, education_level")
+        .eq("id", schoolId)
+        .maybeSingle();
+    })(),
+  ]);
+
   let access = { isGraduatedStudent: false, user: null };
   let accessVerified = false;
-  try {
-    access = await checkStudentAccess();
+  if (accessRes.ok) {
+    access = accessRes.value;
     schoolInformationUser = access.user;
     accessVerified = true;
-  } catch (error) {
-    console.error("Could not determine School Information access:", error);
-    showSchoolInformationMessage(schoolInformationErrorMessage(error), "error");
+  } else {
+    console.error("Could not determine School Information access:", accessRes.error);
+    showSchoolInformationMessage(schoolInformationErrorMessage(accessRes.error), "error");
     window.studentPageCache?.clearLast(SCHOOL_INFORMATION_CACHE_PAGE);
   }
 
@@ -245,7 +264,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   if (refreshButton) refreshButton.disabled = false;
 
-  const loaded = await loadSchoolProfile({ schoolId: access.profile?.school_id });
+  let loaded = false;
+  if (schoolRes && !schoolRes.error && schoolRes.data && access.profile?.school_id) {
+    const schoolData = { ...schoolRes.data, schoolId: access.profile.school_id };
+    renderSchoolInformation(schoolData);
+    await window.studentPageCache?.write(SCHOOL_INFORMATION_CACHE_PAGE, access.user.id, schoolData);
+    const notice = document.getElementById("schoolInformationNotice");
+    if (notice) notice.hidden = true;
+    loaded = true;
+  } else {
+    loaded = await loadSchoolProfile({ schoolId: access.profile?.school_id });
+  }
 
   if (loader) loader.style.display = "none";
   if (view) view.hidden = !loaded;

@@ -195,9 +195,9 @@ async function loadMyProfile(options = {}) {
   if (refresh && showProgress) setMyProfileRefreshState(true);
 
   try {
-    const { data, error: authError } = await supabaseClient.auth.getUser();
-    if (authError) throw authError;
-    const user = data?.user;
+    const authCtx = await window.getAuthContext?.(refresh);
+    if (authCtx?.authError) throw authCtx.authError;
+    const user = authCtx?.user || null;
 
     if (!user) {
       window.studentPageCache?.clearLast(MY_PROFILE_CACHE_PAGE);
@@ -318,9 +318,9 @@ async function handleUpdateProfile(event) {
 
   let user;
   try {
-    const { data, error } = await supabaseClient.auth.getUser();
-    if (error) throw error;
-    user = data?.user;
+    const authCtx = await window.getAuthContext?.();
+    if (authCtx?.authError) throw authCtx.authError;
+    user = authCtx?.user || null;
     if (!user) {
       showMyProfileError({ status: 401 }, "profile");
       return;
@@ -745,21 +745,17 @@ document.addEventListener("DOMContentLoaded", async function () {
   if (!saveBtn) return;
 
   try {
-    const { data, error: authError } = await supabaseClient.auth.getUser();
-    if (authError) throw authError;
-    const user = data?.user;
+    const authCtx = await window.getAuthContext?.();
+    if (authCtx?.authError) throw authCtx.authError;
+    const user = authCtx?.user || null;
 
     if (!user) {
       showMyProfileError({ status: 401 }, "enrollment information", "load");
       return;
     }
 
-    const { data: profile, error: profileError } = await supabaseClient
-      .from("profiles")
-      .select("role, school_id")
-      .eq("id", user.id)
-      .single();
-    if (profileError) throw profileError;
+    if (authCtx?.profileError) throw authCtx.profileError;
+    const profile = authCtx?.profile;
 
     if (String(profile?.role || "").trim().toLowerCase() !== "student") {
       setProfileEditability(true);

@@ -160,13 +160,14 @@ async function loadStudentDashboard(options = {}) {
 }
 
 async function loadStudentAttendanceSummary(client, studentId) {
-  const { data: records, error: recordsError } = await client
-    .from("attendance_records")
-    .select("id, status, attendance_id")
-    .eq("student_id", studentId);
+  const [{ data: records, error: recordsError }, historyIndex] = await Promise.all([
+    client
+      .from("attendance_records")
+      .select("id, status, attendance_id")
+      .eq("student_id", studentId),
+    window.getStudentTransferHistoryIndex?.(client),
+  ]);
   if (recordsError) throw recordsError;
-
-  const historyIndex = await window.getStudentTransferHistoryIndex?.(client);
   const historicalIds = historyIndex?.recordIds?.attendance || new Set();
   const currentRecords = (records || []).filter(
     (record) => !historicalIds.has(String(record.id)),
