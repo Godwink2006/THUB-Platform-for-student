@@ -430,16 +430,25 @@ function renderStudentAnnouncements(container, studentAnnouncements, schoolLinke
   }
 
   container.innerHTML = studentAnnouncements.map((item) => {
-    const status = escapeStudentHtml(item.status || "Normal");
+    const rawStatus = item.status || "Normal";
+    const status = escapeStudentHtml(rawStatus);
+    const statusTone = getAnnouncementStatusTone(rawStatus);
     const title = escapeStudentHtml(item.title || "Announcement");
     const message = escapeStudentHtml(item.message || "");
     const expiry = item.expiry_date ? `Expires ${escapeStudentHtml(item.expiry_date)}` : "No expiry date";
     return `<article class="announcement-item dashboard-announcement">
-      <div class="dashboard-card-header"><h4>${title}</h4><span class="announcement-status">${status}</span></div>
+      <div class="dashboard-card-header"><h4>${title}</h4><span class="announcement-status announcement-status--${statusTone}">${status}</span></div>
       <p style="white-space: pre-wrap">${message}</p>
       <small>${expiry}</small>
     </article>`;
   }).join("");
+}
+
+function getAnnouncementStatusTone(status) {
+  const value = String(status || "").trim().toLowerCase();
+  if (/(urgent|critical|emergency|high|danger|red)/.test(value)) return "red";
+  if (/(warning|medium|important|attention|yellow)/.test(value)) return "yellow";
+  return "blue";
 }
 
 function renderAnnouncementsError(container, error) {
