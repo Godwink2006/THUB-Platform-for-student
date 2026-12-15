@@ -74,30 +74,6 @@
   gap: 1rem;
 }
 
-.books-refresh-button {
-  display: inline-flex;
-  min-height: 42px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 14px;
-  border: 1px solid #dbe3ef;
-  border-radius: 20px;
-  background: #fff;
-  color: #334155;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
-}
-
-body.app-dark .books-refresh-button {
-  border-color: #3f3f46;
-  background: #1c1c1c;
-  color: #e4e4e7;
-}
-
 .empty-state-card {
   text-align: center;
   padding: 3rem 2rem;

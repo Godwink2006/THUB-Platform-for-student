@@ -5,7 +5,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   await window.studentPageCache?.ready;
   const notificationList = document.getElementById("fullNotificationList");
   const markAllReadBtn = document.getElementById("markAllReadBtn");
-  const refreshBtn = document.getElementById("refreshNotifications");
   const nextBtn = document.getElementById("nextNotifications");
   const tabs = document.querySelectorAll(".notif-tab");
 
@@ -15,6 +14,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   let nextOffset = 0;
   let hasMoreNotifications = false;
   let userId = window.getCachedSessionUserId?.() || "";
+  let notificationsRealtimeVersion = 0;
+  const realtimeNotifications = new Map();
 
   function restoreCachedNotificationsForUser(targetUserId) {
     if (!targetUserId) return false;
@@ -38,21 +39,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  function setRefreshState(isRefreshing) {
-    window.setStudentRefreshButtonState?.(refreshBtn, isRefreshing);
-  }
-
-  async function fetchNotifications(options = {}) {
+  async function fetchNotifications() {
     if (loading) return;
     loading = true;
-    const showRefreshState = options.refresh === true;
-    if (showRefreshState) setRefreshState(true);
-    else if (!notificationsData.length) {
+    const realtimeVersionAtRequest = notificationsRealtimeVersion;
+    if (!notificationsData.length) {
       notificationList.innerHTML = '<div class="notifications-loading-state"><i class="fa-solid fa-spinner fa-spin notification-loading-icon" aria-hidden="true"></i>Loading notifications...</div>';
     }
 
     try {
-      if (showRefreshState) await window.getAuthContext?.(true);
       const { data, error } = await window.supabaseClient
         .from("notifications")
         .select("*")
@@ -62,24 +57,78 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (error) throw error;
       const firstPage = data || [];
-      notificationsData = firstPage.slice(0, NOTIFICATIONS_PAGE_SIZE);
+      const reconciled = new Map(firstPage.map((item) => [String(item.id), item]));
+      if (notificationsRealtimeVersion !== realtimeVersionAtRequest) {
+        realtimeNotifications.forEach((item, id) => reconciled.set(id, item));
+      }
+      notificationsData = [...reconciled.values()]
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+        .slice(0, NOTIFICATIONS_PAGE_SIZE);
       nextOffset = notificationsData.length;
-      hasMoreNotifications = firstPage.length > NOTIFICATIONS_PAGE_SIZE;
+      hasMoreNotifications = firstPage.length > NOTIFICATIONS_PAGE_SIZE || reconciled.size > NOTIFICATIONS_PAGE_SIZE;
       await saveNotificationsCache();
       renderNotifications();
-      if (showRefreshState) void window.refreshStudentNotificationBadge?.(userId);
+      void window.refreshStudentNotificationBadge?.(userId);
     } catch (err) {
       console.error("Error fetching notifications:", err);
       if (!notificationsData.length) {
         notificationList.innerHTML = `<div class="notifications-empty-state notifications-error-state">${escapeHTML(window.getSupabaseErrorMessage?.(err, "Failed to load notifications."))}</div>`;
       }
       if (typeof showToast === "function") {
-        showToast(window.getSupabaseErrorMessage?.(err, "Failed to refresh notifications."), "error");
+        showToast(window.getSupabaseErrorMessage?.(err, "Failed to load notifications."), "error");
       }
     } finally {
       loading = false;
-      if (showRefreshState) await window.finishStudentRefreshButton?.(refreshBtn);
     }
+  }
+
+  function handleNotificationChange(payload) {
+    const notification = payload?.new;
+    const changedId = String(notification?.id || "");
+    const existingIndex = notificationsData.findIndex((item) => String(item.id) === changedId);
+
+    if (notification && String(notification.user_id) === String(userId)) {
+      notificationsRealtimeVersion += 1;
+      realtimeNotifications.set(changedId, notification);
+      if (existingIndex === -1) {
+        notificationsData.unshift(notification);
+        nextOffset += 1;
+      } else {
+        notificationsData[existingIndex] = notification;
+      }
+      notificationsData.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    }
+
+    void saveNotificationsCache();
+    renderNotifications();
+    void window.refreshStudentNotificationBadge?.(userId);
+  }
+
+  function subscribeToNotifications(targetUserId) {
+    if (!window.supabaseClient || !targetUserId) return;
+    const channel = window.supabaseClient
+      .channel(`notifications-page:${targetUserId}`)
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "notifications",
+        filter: `user_id=eq.${targetUserId}`,
+      }, handleNotificationChange)
+      .on("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "notifications",
+        filter: `user_id=eq.${targetUserId}`,
+      }, handleNotificationChange)
+      .subscribe((status, error) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn("Notifications live updates are unavailable:", error || status);
+        }
+      });
+
+    window.addEventListener("pagehide", () => {
+      void window.supabaseClient.removeChannel(channel);
+    }, { once: true });
   }
 
   async function loadNextNotifications() {
@@ -252,7 +301,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  refreshBtn.addEventListener("click", () => fetchNotifications({ refresh: true }));
   nextBtn.addEventListener("click", loadNextNotifications);
 
   tabs.forEach((tab) => {
@@ -277,6 +325,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
   userId = session.user.id;
+  subscribeToNotifications(userId);
+  // Always reconcile the cached page with the server after joining the live channel.
+  // This also catches changes that happened while the page was closed.
+  void fetchNotifications();
 
   const cached = window.studentPageCache?.read(NOTIFICATIONS_CACHE_PAGE, userId);
   if (Array.isArray(cached?.data?.items)) {
@@ -288,8 +340,5 @@ document.addEventListener("DOMContentLoaded", async () => {
       hasMoreNotifications = cached.data.hasMore === true;
       renderNotifications();
     }
-    if (typeof cached.data.hasMore !== "boolean") void fetchNotifications();
-  } else {
-    await fetchNotifications();
   }
 });

@@ -12,6 +12,7 @@ let booksCacheKey = "";
 let booksStudentId = "";
 let booksSchoolId = "";
 let booksCacheRestored = false;
+let booksRealtimeChannel = null;
 
 function readBooksCache() {
   if (!booksCacheKey) return null;
@@ -172,9 +173,83 @@ function showBooksCatalogLoading() {
   `;
 }
 
-async function initializeBooksPage(options = {}) {
+async function refreshBookFromRealtime(bookId) {
+  if (!booksAccessVerified || !booksSchoolId || !bookId) return;
+
+  const { data: book, error } = await window.supabaseClient
+    .from("books")
+    .select("id, school_id, title, author, book_code, description, cover_image_url, shelf_location, available_copies, created_at, status, departments ( name )")
+    .eq("id", bookId)
+    .eq("school_id", booksSchoolId)
+    .eq("status", "active")
+    .maybeSingle();
+
+  if (error) {
+    console.warn("Could not refresh a book from a live update:", error);
+    return;
+  }
+
+  const currentIndex = allCatalogBooks.findIndex((item) => String(item.id) === String(bookId));
+  if (!book) {
+    if (currentIndex !== -1) {
+      allCatalogBooks.splice(currentIndex, 1);
+      booksOffset = Math.max(0, booksOffset - 1);
+    }
+  } else {
+    const normalizedBook = { ...book, available_copies: getAvailableBookCopies(book) };
+    if (currentIndex === -1) booksOffset += 1;
+    allCatalogBooks = allCatalogBooks.filter((item) => String(item.id) !== String(bookId));
+    allCatalogBooks.push(normalizedBook);
+    allCatalogBooks.sort((a, b) => {
+      const createdOrder = new Date(b.created_at || 0) - new Date(a.created_at || 0);
+      return createdOrder || String(b.id).localeCompare(String(a.id));
+    });
+  }
+
+  saveBooksCache();
+  renderBookCards(filterCatalogBooks(document.getElementById("catalogSearchInput")?.value.toLowerCase().trim() || ""));
+  updateBooksNextButton();
+}
+
+function subscribeToBooks(schoolId) {
+  if (!window.supabaseClient || !schoolId) return;
+  if (booksRealtimeChannel) void window.supabaseClient.removeChannel(booksRealtimeChannel);
+
+  booksRealtimeChannel = window.supabaseClient
+    .channel(`student-books:${schoolId}`)
+    .on("postgres_changes", {
+      event: "INSERT",
+      schema: "public",
+      table: "books",
+      filter: `school_id=eq.${schoolId}`,
+    }, (payload) => {
+      const row = payload.new;
+      if (!row?.id || String(row.school_id) !== String(schoolId)) return;
+      void refreshBookFromRealtime(row.id);
+    })
+    .on("postgres_changes", {
+      event: "UPDATE",
+      schema: "public",
+      table: "books",
+      filter: `school_id=eq.${schoolId}`,
+    }, (payload) => {
+      const row = payload.new;
+      if (!row?.id || String(row.school_id) !== String(schoolId)) return;
+      void refreshBookFromRealtime(row.id);
+    })
+    .subscribe((status, error) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.warn("Books live updates are unavailable:", error || status);
+      }
+    });
+
+  window.addEventListener("pagehide", () => {
+    if (booksRealtimeChannel) void window.supabaseClient.removeChannel(booksRealtimeChannel);
+  }, { once: true });
+}
+
+async function initializeBooksPage() {
   if (booksAccessLoading) return;
-  const forceCatalogRefresh = options.forceCatalogRefresh === true;
   const cachedStudentId = booksStudentId;
   const cachedSchoolId = booksSchoolId;
   let matchingCachedCatalog = false;
@@ -182,15 +257,11 @@ async function initializeBooksPage(options = {}) {
   booksAccessVerified = false;
   booksGraduatedAccess = false;
   hideBooksNotice();
-  const refreshButton = document.getElementById("refreshBooksCatalog");
   if (allCatalogBooks.length === 0) showBooksCatalogLoading();
-  if (forceCatalogRefresh && refreshButton) {
-    window.setStudentRefreshButtonState?.(refreshButton, true);
-  }
 
   try {
     if (!window.supabaseClient) throw new Error("The database client is unavailable.");
-    const authCtx = await window.getAuthContext?.(forceCatalogRefresh);
+    const authCtx = await window.getAuthContext?.();
     if (authCtx?.authError) throw authCtx.authError;
     const authUser = authCtx?.user || null;
     if (!authUser?.id) {
@@ -262,14 +333,10 @@ async function initializeBooksPage(options = {}) {
     }
 
     hideBooksNotice();
-    if (matchingCachedCatalog && !forceCatalogRefresh) {
-      saveBooksCache();
-      updateBooksNextButton();
-      return;
-    }
+    subscribeToBooks(booksSchoolId);
     booksCacheRestored = false;
     await loadBookCatalog({
-      preserveCurrent: forceCatalogRefresh && allCatalogBooks.length > 0,
+      preserveCurrent: matchingCachedCatalog && allCatalogBooks.length > 0,
     });
   } catch (error) {
     console.error("Could not determine Books page access:", error);
@@ -277,12 +344,9 @@ async function initializeBooksPage(options = {}) {
     booksCacheRestored = false;
     booksAccessVerified = false;
     document.getElementById("bookCardGrid")?.replaceChildren();
-    showBooksNotice(booksErrorMessage(error), "error", () => initializeBooksPage({ forceCatalogRefresh: true }));
+    showBooksNotice(booksErrorMessage(error), "error", () => initializeBooksPage());
   } finally {
     booksAccessLoading = false;
-    if (forceCatalogRefresh && refreshButton) {
-      await window.finishStudentRefreshButton?.(refreshButton);
-    }
   }
 }
 
@@ -315,18 +379,19 @@ async function loadBookCatalog(options = {}) {
 
   try {
     const queryOffset = append ? booksOffset : 0;
-    const { data: page, error } = await window.supabaseClient
+    let catalogQuery = window.supabaseClient
       .from("books")
       .select(
         `
-        id, title, author, book_code, description, cover_image_url, shelf_location, available_copies,
+        id, school_id, title, author, book_code, description, cover_image_url, shelf_location, available_copies, created_at,
         departments ( name )
       `,
       )
       .eq("status", "active")
-      .order("title", { ascending: true })
-      .order("id", { ascending: true })
-      .range(queryOffset, queryOffset + BOOKS_PAGE_SIZE);
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
+    if (booksSchoolId) catalogQuery = catalogQuery.eq("school_id", booksSchoolId);
+    const { data: page, error } = await catalogQuery.range(queryOffset, queryOffset + BOOKS_PAGE_SIZE);
 
     if (error) throw error;
 
@@ -462,10 +527,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   document
     .getElementById("nextBooksPage")
     ?.addEventListener("click", () => loadBookCatalog({ append: true }));
-  document
-    .getElementById("refreshBooksCatalog")
-    ?.addEventListener("click", () => initializeBooksPage({ forceCatalogRefresh: true }));
-
   restoreCachedBooksPage();
   initializeBooksPage();
 });
