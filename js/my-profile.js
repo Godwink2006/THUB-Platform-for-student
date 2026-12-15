@@ -10,6 +10,54 @@ const MY_PROFILE_CACHE_PAGE = "my-profile";
 let currentProfileData = null;
 let myProfileDetailsReadOnly = false;
 let myProfileEditability = null;
+let myProfileRealtimeChannel = null;
+let myProfileRealtimeUserId = "";
+let myProfileRealtimePhotoOverride = null;
+
+function subscribeToMyProfilePhoto(client, userId) {
+  if (!client || !userId || myProfileRealtimeUserId === String(userId)) return;
+  if (myProfileRealtimeChannel) void client.removeChannel(myProfileRealtimeChannel);
+
+  myProfileRealtimeUserId = String(userId);
+  myProfileRealtimeChannel = client
+    .channel(`my-profile-photo:${userId}`)
+    .on("postgres_changes", {
+      event: "UPDATE",
+      schema: "public",
+      table: "profiles",
+      filter: `id=eq.${userId}`,
+    }, (payload) => {
+      if (!payload.new || String(payload.new.id) !== String(userId)) return;
+      const photoUrl = getMyProfilePhotoUrl(payload.new.photo_url);
+      myProfileRealtimePhotoOverride = { photoUrl };
+      currentProfileData = {
+        ...(currentProfileData || {}),
+        photoUrl,
+      };
+      const avatar = document.getElementById("profileAvatar");
+      if (avatar) avatar.src = photoUrl;
+      void saveMyProfileCache(userId);
+      updateDeletePhotoButtonState();
+    })
+    .subscribe((status, error) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.warn("Profile photo live updates are unavailable:", error || status);
+      }
+    });
+
+  window.addEventListener("pagehide", () => {
+    if (myProfileRealtimeChannel) void client.removeChannel(myProfileRealtimeChannel);
+    myProfileRealtimeChannel = null;
+    myProfileRealtimeUserId = "";
+  }, { once: true });
+}
+
+function getMyProfilePhotoUrl(photoUrl) {
+  if (!photoUrl) return DEFAULT_AVATAR;
+  return String(photoUrl).includes("?t=")
+    ? String(photoUrl)
+    : `${photoUrl}${String(photoUrl).includes("?") ? "&" : "?"}t=${Date.now()}`;
+}
 
 function getMyProfileErrorMessage(error, context = "profile", action = "update") {
   const backendMessage = window.getSupabaseErrorMessage?.(error, "");
@@ -185,6 +233,7 @@ function setMyProfileRefreshState(isRefreshing) {
 async function loadMyProfile(options = {}) {
   const refresh = options.refresh === true;
   const showProgress = options.showProgress !== false;
+  myProfileRealtimePhotoOverride = null;
   if (refresh && showProgress) setMyProfileRefreshState(true);
   await window.studentPageCache?.ready;
 
@@ -198,6 +247,7 @@ async function loadMyProfile(options = {}) {
       showMyProfileError({ status: 401 }, "profile", "load");
       return false;
     }
+    subscribeToMyProfilePhoto(supabaseClient, user.id);
 
     const cached = window.studentPageCache?.read(MY_PROFILE_CACHE_PAGE, user.id);
     if (cached?.data && !refresh) {
@@ -207,11 +257,16 @@ async function loadMyProfile(options = {}) {
         phone: cached.data.phone || "",
         photoUrl: cached.data.photoUrl || DEFAULT_AVATAR,
       };
+      if (Object.prototype.hasOwnProperty.call(authCtx?.profile || {}, "photo_url")) {
+        currentProfileData.photoUrl = myProfileRealtimePhotoOverride?.photoUrl
+          ?? getMyProfilePhotoUrl(authCtx.profile.photo_url);
+      }
       if (typeof cached.data.canEditDetails === "boolean") {
         myProfileEditability = cached.data.canEditDetails;
       }
       populateProfileForm(currentProfileData);
       checkProfileChanges();
+      await saveMyProfileCache(user.id);
       return true;
     }
 
@@ -226,10 +281,7 @@ async function loadMyProfile(options = {}) {
       return false;
     }
 
-    let avatarUrl = profile.photo_url || DEFAULT_AVATAR;
-    if (profile.photo_url && !profile.photo_url.includes("?t=")) {
-      avatarUrl = `${profile.photo_url}?t=${Date.now()}`;
-    }
+    const avatarUrl = myProfileRealtimePhotoOverride?.photoUrl ?? getMyProfilePhotoUrl(profile.photo_url);
 
     currentProfileData = {
       fullName: profile.full_name || "",

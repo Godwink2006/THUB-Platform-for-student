@@ -1,6 +1,10 @@
 const ACADEMICS_CACHE_PAGE = "academics";
 const DEFAULT_ACADEMICS_STUDENT_PHOTO = "/icons/student-avatar-default.svg";
 const DEFAULT_ACADEMICS_SCHOOL_PHOTO = "/icons/school-avatar-default.svg";
+let academicsRealtimeChannel = null;
+let academicsRealtimeChannelKey = "";
+let academicsCurrentData = {};
+let academicsRealtimePhotoUpdates = {};
 
 function renderAcademicsLinks(container) {
   const links = [
@@ -31,8 +35,60 @@ function renderAcademicsProfile(data) {
   if (userEmail) userEmail.textContent = data.email || "";
 }
 
+function subscribeToAcademicsPhotos(client, userId, schoolId) {
+  if (!client || !userId) return;
+  const channelKey = `${userId}:${schoolId || "no-school"}`;
+  if (academicsRealtimeChannel && academicsRealtimeChannelKey === channelKey) return;
+  if (academicsRealtimeChannel) void client.removeChannel(academicsRealtimeChannel);
+
+  let channel = client
+    .channel(`academics-photos:${channelKey}`)
+    .on("postgres_changes", {
+      event: "UPDATE",
+      schema: "public",
+      table: "profiles",
+      filter: `id=eq.${userId}`,
+    }, (payload) => {
+      if (!payload.new || String(payload.new.id) !== String(userId)) return;
+      updateAcademicsPhotoCache(userId, { studentPhotoUrl: payload.new.photo_url || "" });
+    });
+
+  if (schoolId) {
+    channel = channel.on("postgres_changes", {
+      event: "UPDATE",
+      schema: "public",
+      table: "schools",
+      filter: `id=eq.${schoolId}`,
+    }, (payload) => {
+      if (!payload.new || String(payload.new.id) !== String(schoolId)) return;
+      updateAcademicsPhotoCache(userId, { schoolPhotoUrl: payload.new.logo_url || "" });
+    });
+  }
+
+  academicsRealtimeChannelKey = channelKey;
+  academicsRealtimeChannel = channel.subscribe((status, error) => {
+    if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+      console.warn("Academics photo live updates are unavailable:", error || status);
+    }
+  });
+
+  window.addEventListener("pagehide", () => {
+    if (academicsRealtimeChannel) void client.removeChannel(academicsRealtimeChannel);
+    academicsRealtimeChannel = null;
+    academicsRealtimeChannelKey = "";
+  }, { once: true });
+}
+
+function updateAcademicsPhotoCache(userId, photoUpdate) {
+  academicsRealtimePhotoUpdates = { ...academicsRealtimePhotoUpdates, ...photoUpdate };
+  academicsCurrentData = { ...academicsCurrentData, ...photoUpdate };
+  renderAcademicsProfile(academicsCurrentData);
+  void window.studentPageCache?.write(ACADEMICS_CACHE_PAGE, userId, academicsCurrentData);
+}
+
 async function loadAcademicsProfile(options = {}) {
   const refresh = options.refresh === true;
+  academicsRealtimePhotoUpdates = {};
   if (refresh) window.setStudentRefreshButtonState?.("refreshAcademics", true);
   await window.studentPageCache?.ready;
 
@@ -48,18 +104,14 @@ async function loadAcademicsProfile(options = {}) {
     }
 
     const currentUserCache = window.studentPageCache?.read(ACADEMICS_CACHE_PAGE, user.id);
-    if (currentUserCache && !refresh) {
-      const data = {
-        ...currentUserCache.data,
-        email: user.email || currentUserCache.data.email || "",
-      };
-      renderAcademicsProfile(data);
-      await window.studentPageCache?.write(ACADEMICS_CACHE_PAGE, user.id, data);
-      return;
-    }
+    academicsCurrentData = {
+      ...(currentUserCache?.data || {}),
+      email: user.email || currentUserCache?.data?.email || "",
+    };
 
     if (authCtx?.profileError) throw authCtx.profileError;
     const profile = authCtx?.profile || {};
+    subscribeToAcademicsPhotos(client, user.id, profile.school_id || "");
 
     let schoolPhotoUrl = "";
     if (profile.school_id) {
@@ -76,7 +128,9 @@ async function loadAcademicsProfile(options = {}) {
       email: user.email || "",
       studentPhotoUrl: profile.photo_url || "",
       schoolPhotoUrl,
+      ...academicsRealtimePhotoUpdates,
     };
+    academicsCurrentData = data;
     renderAcademicsProfile(data);
     await window.studentPageCache?.write(ACADEMICS_CACHE_PAGE, user.id, data);
   } catch (error) {

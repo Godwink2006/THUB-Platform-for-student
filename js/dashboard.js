@@ -91,14 +91,20 @@ async function loadStudentDashboard(options = {}) {
     if (cached && String(cached.data.schoolId || "") !== String(profile.school_id || "")) {
       cached = null;
     }
-    subscribeToStudentAnnouncements(client, profile.school_id, user.id);
+    subscribeToStudentDashboardRealtime(client, profile.school_id, user.id);
     if (
       cached &&
       cached.data.attendance?.scope === "active_year" &&
       cached.data.announcements &&
       !refresh
     ) {
+      cached.data.profile = {
+        ...(cached.data.profile || {}),
+        fullName: profile.full_name || cached.data.profile?.fullName || "Student",
+        photoUrl: profile.photo_url || "",
+      };
       renderDashboardData(cached.data);
+      void window.studentPageCache?.write(DASHBOARD_CACHE_PAGE, user.id, cached.data);
       const cachedAnnouncementRequestVersion = studentAnnouncementRealtimeVersion;
       void loadStudentAnnouncements(client, profile.school_id)
         .then(async (announcements) => {
@@ -266,38 +272,63 @@ function isStudentAnnouncement(item) {
   return String(item.expiry_date).slice(0, 10) >= new Date().toISOString().slice(0, 10);
 }
 
-function subscribeToStudentAnnouncements(client, schoolId, userId) {
-  if (!schoolId || !client) return;
-  const channelKey = `${userId}:${schoolId}`;
+function subscribeToStudentDashboardRealtime(client, schoolId, userId) {
+  if (!client || !userId) return;
+  const channelKey = `${userId}:${schoolId || "no-school"}`;
   if (studentAnnouncementChannelKey === channelKey && studentAnnouncementChannel) return;
   if (studentAnnouncementChannel) void client.removeChannel(studentAnnouncementChannel);
 
   studentAnnouncementChannelKey = channelKey;
-  studentAnnouncementChannel = client
-    .channel(`student-announcements:${channelKey}`)
-    .on("postgres_changes", {
-      event: "INSERT",
-      schema: "public",
-      table: "announcements",
-      filter: `school_id=eq.${schoolId}`,
-    }, (payload) => handleStudentAnnouncementChange(userId, schoolId, payload.new))
+  let channel = client
+    .channel(`student-dashboard:${channelKey}`)
     .on("postgres_changes", {
       event: "UPDATE",
       schema: "public",
-      table: "announcements",
-      filter: `school_id=eq.${schoolId}`,
-    }, (payload) => handleStudentAnnouncementChange(userId, schoolId, payload.new))
-    .subscribe((status, error) => {
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-        console.warn("Student announcement live updates are unavailable:", error || status);
-      }
-    });
+      table: "profiles",
+      filter: `id=eq.${userId}`,
+    }, (payload) => handleStudentDashboardProfileChange(userId, payload.new));
+  if (schoolId) {
+    channel = channel
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "announcements",
+        filter: `school_id=eq.${schoolId}`,
+      }, (payload) => handleStudentAnnouncementChange(userId, schoolId, payload.new))
+      .on("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "announcements",
+        filter: `school_id=eq.${schoolId}`,
+      }, (payload) => handleStudentAnnouncementChange(userId, schoolId, payload.new));
+  }
+  studentAnnouncementChannel = channel.subscribe((status, error) => {
+    if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+      console.warn("Student dashboard live updates are unavailable:", error || status);
+    }
+  });
 
   window.addEventListener("pagehide", () => {
     if (studentAnnouncementChannel) void client.removeChannel(studentAnnouncementChannel);
     studentAnnouncementChannel = null;
     studentAnnouncementChannelKey = "";
   }, { once: true });
+}
+
+function handleStudentDashboardProfileChange(userId, profile) {
+  if (!profile?.id || String(profile.id) !== String(userId)) return;
+  const cached = window.studentPageCache?.read(DASHBOARD_CACHE_PAGE, userId);
+  if (!cached?.data) return;
+  const data = {
+    ...cached.data,
+    profile: {
+      ...(cached.data.profile || {}),
+      fullName: profile.full_name || cached.data.profile?.fullName || "Student",
+      photoUrl: profile.photo_url || "",
+    },
+  };
+  renderDashboardProfile(data.profile);
+  void window.studentPageCache?.write(DASHBOARD_CACHE_PAGE, userId, data);
 }
 
 function handleStudentAnnouncementChange(userId, schoolId, announcement) {
