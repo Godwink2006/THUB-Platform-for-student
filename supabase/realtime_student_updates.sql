@@ -1,11 +1,14 @@
 -- Enable the Postgres Changes channels used by student Notifications, Books,
--- Announcements, and Academics photos.
+-- Announcements, Academics photos, and dashboard attendance.
 -- Safe to run more than once in the Supabase SQL Editor.
 DO $setup_realtime_publication$
 DECLARE
   table_name text;
 BEGIN
-  FOREACH table_name IN ARRAY ARRAY['notifications', 'books', 'announcements', 'profiles', 'schools'] LOOP
+  FOREACH table_name IN ARRAY ARRAY[
+    'notifications', 'books', 'announcements', 'profiles', 'schools',
+    'attendance_records', 'academic_years'
+  ] LOOP
     IF NOT EXISTS (
       SELECT 1
       FROM pg_publication_tables

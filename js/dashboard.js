@@ -5,6 +5,8 @@ let studentAnnouncementChannel = null;
 let studentAnnouncementChannelKey = "";
 let studentAnnouncementRealtimeVersion = 0;
 const studentAnnouncementRealtimeUpdates = new Map();
+let studentAttendanceRealtimeVersion = 0;
+let studentAttendanceRefreshTimer = null;
 
 document.addEventListener("DOMContentLoaded", initializeStudentDashboard);
 
@@ -105,6 +107,7 @@ async function loadStudentDashboard(options = {}) {
       };
       renderDashboardData(cached.data);
       void window.studentPageCache?.write(DASHBOARD_CACHE_PAGE, user.id, cached.data);
+      void refreshStudentAttendanceSummary(client, user.id);
       const cachedAnnouncementRequestVersion = studentAnnouncementRealtimeVersion;
       void loadStudentAnnouncements(client, profile.school_id)
         .then(async (announcements) => {
@@ -226,6 +229,34 @@ async function loadStudentAttendanceSummary(client, studentId) {
   return attendance;
 }
 
+function scheduleStudentAttendanceRefresh(client, studentId) {
+  studentAttendanceRealtimeVersion += 1;
+  clearTimeout(studentAttendanceRefreshTimer);
+  studentAttendanceRefreshTimer = setTimeout(() => {
+    void refreshStudentAttendanceSummary(client, studentId);
+  }, 200);
+}
+
+async function refreshStudentAttendanceSummary(client, studentId) {
+  const requestVersion = studentAttendanceRealtimeVersion;
+  try {
+    const attendance = await loadStudentAttendanceSummary(client, studentId);
+    // If a newer change arrived during the query, let its debounced refresh run instead.
+    if (requestVersion !== studentAttendanceRealtimeVersion) return;
+
+    setStudentAttendanceSummary(attendance.rate, attendance.detail);
+    const cached = window.studentPageCache?.read(DASHBOARD_CACHE_PAGE, studentId);
+    if (cached?.data) {
+      await window.studentPageCache?.write(DASHBOARD_CACHE_PAGE, studentId, {
+        ...cached.data,
+        attendance,
+      });
+    }
+  } catch (error) {
+    console.warn("Could not update the dashboard attendance summary:", error);
+  }
+}
+
 function setStudentAttendanceSummary(rate, detail) {
   const rateElement = document.getElementById("studentAttendanceRate");
   const detailElement = document.getElementById("studentAttendanceDetail");
@@ -301,6 +332,26 @@ function subscribeToStudentDashboardRealtime(client, schoolId, userId) {
         table: "announcements",
         filter: `school_id=eq.${schoolId}`,
       }, (payload) => handleStudentAnnouncementChange(userId, schoolId, payload.new));
+
+    channel = channel
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "attendance_records",
+        filter: `student_id=eq.${userId}`,
+      }, () => scheduleStudentAttendanceRefresh(client, userId))
+      .on("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "attendance_records",
+        filter: `student_id=eq.${userId}`,
+      }, () => scheduleStudentAttendanceRefresh(client, userId))
+      .on("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "academic_years",
+        filter: `school_id=eq.${schoolId}`,
+      }, () => scheduleStudentAttendanceRefresh(client, userId));
   }
   studentAnnouncementChannel = channel.subscribe((status, error) => {
     if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
