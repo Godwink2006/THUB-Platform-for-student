@@ -1,6 +1,10 @@
 const DEFAULT_STUDENT_AVATAR = "/icons/student-avatar-default.svg";
 const DASHBOARD_CACHE_PAGE = "dashboard";
 let dashboardLoading = false;
+let studentAnnouncementChannel = null;
+let studentAnnouncementChannelKey = "";
+let studentAnnouncementRealtimeVersion = 0;
+const studentAnnouncementRealtimeUpdates = new Map();
 
 document.addEventListener("DOMContentLoaded", initializeStudentDashboard);
 
@@ -84,19 +88,28 @@ async function loadStudentDashboard(options = {}) {
     }
 
     let cached = window.studentPageCache?.read(DASHBOARD_CACHE_PAGE, user.id);
+    if (cached && String(cached.data.schoolId || "") !== String(profile.school_id || "")) {
+      cached = null;
+    }
+    subscribeToStudentAnnouncements(client, profile.school_id, user.id);
     if (
       cached &&
       cached.data.attendance?.scope === "active_year" &&
       cached.data.announcements &&
-      !refresh &&
-      String(cached.data.schoolId || "") === String(profile.school_id || "")
+      !refresh
     ) {
       renderDashboardData(cached.data);
+      const cachedAnnouncementRequestVersion = studentAnnouncementRealtimeVersion;
+      void loadStudentAnnouncements(client, profile.school_id)
+        .then(async (announcements) => {
+          const latestCached = window.studentPageCache?.read(DASHBOARD_CACHE_PAGE, user.id);
+          const latestAnnouncements = studentAnnouncementRealtimeVersion !== cachedAnnouncementRequestVersion
+            ? latestCached?.data?.announcements || announcements
+            : announcements;
+          applyStudentAnnouncementsToDashboard(user.id, latestAnnouncements);
+        })
+        .catch((error) => console.warn("Could not refresh cached student announcements:", error));
       return;
-    }
-
-    if (cached && String(cached.data.schoolId || "") !== String(profile.school_id || "")) {
-      cached = null;
     }
 
     const dashboardData = {
@@ -110,6 +123,7 @@ async function loadStudentDashboard(options = {}) {
     };
     renderDashboardData(dashboardData);
 
+    const announcementVersionAtRequest = studentAnnouncementRealtimeVersion;
     const results = await Promise.allSettled([
       loadStudentAnnouncements(client, profile.school_id),
       loadStudentAttendanceSummary(client, user.id),
@@ -139,6 +153,12 @@ async function loadStudentDashboard(options = {}) {
           null,
           window.getSupabaseErrorMessage?.(results[1].reason, "Attendance could not be loaded."),
         );
+      }
+    }
+    if (studentAnnouncementRealtimeVersion !== announcementVersionAtRequest) {
+      const latestCached = window.studentPageCache?.read(DASHBOARD_CACHE_PAGE, user.id);
+      if (latestCached?.data?.announcements) {
+        dashboardData.announcements = latestCached.data.announcements;
       }
     }
     renderDashboardData(dashboardData);
@@ -212,6 +232,7 @@ async function loadStudentAnnouncements(client, schoolId) {
     return { items: [], schoolLinked: false };
   }
 
+  const realtimeVersionAtRequest = studentAnnouncementRealtimeVersion;
   const today = new Date().toISOString().slice(0, 10);
   const { data, error } = await client
     .from("announcements")
@@ -221,14 +242,97 @@ async function loadStudentAnnouncements(client, schoolId) {
     .order("created_at", { ascending: false });
   if (error) throw error;
 
-  const studentAnnouncements = (data || []).filter((item) => {
-    const audiences = String(item.target_audience || "")
-      .split(",")
-      .map((audience) => audience.trim().toLowerCase());
-    return audiences.some((audience) => ["all", "student", "students"].includes(audience));
-  });
+  let studentAnnouncements = (data || []).filter(isStudentAnnouncement);
+  if (studentAnnouncementRealtimeVersion !== realtimeVersionAtRequest) {
+    const latestById = new Map(studentAnnouncements.map((item) => [String(item.id), item]));
+    studentAnnouncementRealtimeUpdates.forEach((item, id) => {
+      if (String(item.school_id) !== String(schoolId)) return;
+      if (isStudentAnnouncement(item)) latestById.set(id, item);
+      else latestById.delete(id);
+    });
+    studentAnnouncements = [...latestById.values()];
+  }
+  studentAnnouncements.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
 
   return { items: studentAnnouncements, schoolLinked: true };
+}
+
+function isStudentAnnouncement(item) {
+  const audiences = String(item?.target_audience || "")
+    .split(",")
+    .map((audience) => audience.trim().toLowerCase());
+  if (!audiences.some((audience) => ["all", "student", "students"].includes(audience))) return false;
+  if (!item.expiry_date) return true;
+  return String(item.expiry_date).slice(0, 10) >= new Date().toISOString().slice(0, 10);
+}
+
+function subscribeToStudentAnnouncements(client, schoolId, userId) {
+  if (!schoolId || !client) return;
+  const channelKey = `${userId}:${schoolId}`;
+  if (studentAnnouncementChannelKey === channelKey && studentAnnouncementChannel) return;
+  if (studentAnnouncementChannel) void client.removeChannel(studentAnnouncementChannel);
+
+  studentAnnouncementChannelKey = channelKey;
+  studentAnnouncementChannel = client
+    .channel(`student-announcements:${channelKey}`)
+    .on("postgres_changes", {
+      event: "INSERT",
+      schema: "public",
+      table: "announcements",
+      filter: `school_id=eq.${schoolId}`,
+    }, (payload) => handleStudentAnnouncementChange(userId, schoolId, payload.new))
+    .on("postgres_changes", {
+      event: "UPDATE",
+      schema: "public",
+      table: "announcements",
+      filter: `school_id=eq.${schoolId}`,
+    }, (payload) => handleStudentAnnouncementChange(userId, schoolId, payload.new))
+    .subscribe((status, error) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.warn("Student announcement live updates are unavailable:", error || status);
+      }
+    });
+
+  window.addEventListener("pagehide", () => {
+    if (studentAnnouncementChannel) void client.removeChannel(studentAnnouncementChannel);
+    studentAnnouncementChannel = null;
+    studentAnnouncementChannelKey = "";
+  }, { once: true });
+}
+
+function handleStudentAnnouncementChange(userId, schoolId, announcement) {
+  if (!announcement?.id || String(announcement.school_id) !== String(schoolId)) return;
+  const id = String(announcement.id);
+  studentAnnouncementRealtimeVersion += 1;
+  studentAnnouncementRealtimeUpdates.set(id, announcement);
+
+  const cached = window.studentPageCache?.read(DASHBOARD_CACHE_PAGE, userId);
+  const currentAnnouncements = cached?.data?.announcements || { items: [], schoolLinked: true };
+  const itemsById = new Map((currentAnnouncements.items || []).map((item) => [String(item.id), item]));
+  if (isStudentAnnouncement(announcement)) itemsById.set(id, announcement);
+  else itemsById.delete(id);
+
+  const updatedAnnouncements = {
+    ...currentAnnouncements,
+    schoolLinked: true,
+    items: [...itemsById.values()].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)),
+  };
+  applyStudentAnnouncementsToDashboard(userId, updatedAnnouncements, cached?.data);
+}
+
+function applyStudentAnnouncementsToDashboard(userId, announcements, cachedData = null) {
+  renderStudentAnnouncements(
+    document.getElementById("announcementPreviewContainer"),
+    announcements.items || [],
+    announcements.schoolLinked !== false,
+  );
+  const cached = window.studentPageCache?.read(DASHBOARD_CACHE_PAGE, userId);
+  const data = cachedData || cached?.data;
+  if (!data) return;
+  void window.studentPageCache?.write(DASHBOARD_CACHE_PAGE, userId, {
+    ...data,
+    announcements,
+  });
 }
 
 function renderStudentAnnouncements(container, studentAnnouncements, schoolLinked = true) {
