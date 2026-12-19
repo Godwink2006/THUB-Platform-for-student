@@ -504,10 +504,67 @@ body.app-dark .settings-refresh-button:hover:not(:disabled) {
   font-size: 16px;
 }
 
-.settings-theme-mode {
+.settings-theme-switch {
+  position: relative;
+  display: inline-grid;
+  flex: 0 0 112px;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  height: 38px;
+  padding: 3px;
+  border: 1px solid #dbe2ec;
+  border-radius: 20px;
+  background: #eef2f7;
   color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.settings-theme-option {
+  position: relative;
+  z-index: 1;
+  transition: color 180ms ease;
+}
+
+.settings-theme-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  height: 30px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(15 23 42 / 18%);
+  transition: transform 200ms ease;
+}
+
+.app-theme-toggle[aria-pressed="false"] .settings-theme-light,
+.app-theme-toggle[aria-pressed="true"] .settings-theme-dark {
+  color: #1d4ed8;
+}
+
+.app-theme-toggle[aria-pressed="true"] .settings-theme-thumb {
+  transform: translateX(100%);
+}
+
+.settings-notification-action {
+  flex: 0 0 auto;
+  min-width: 84px;
+  padding: 9px 14px;
+  border: 1px solid #bfdbfe;
+  border-radius: 20px;
+  background: #eff6ff;
+  color: #1d4ed8;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 700;
+  text-align: center;
+}
+
+#enablePushNotificationsBtn[aria-pressed="true"] .settings-notification-action {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
 }
 
 .settings-link-row.app-theme-toggle {
@@ -585,9 +642,35 @@ body.app-dark .settings-link-icon {
   color: #a1a1aa;
 }
 
-body.app-dark .settings-theme-mode,
 body.app-dark .settings-link-arrow {
   color: #a1a1aa;
+}
+
+body.app-dark .settings-theme-switch {
+  border-color: #52525b;
+  background: #27272a;
+  color: #a1a1aa;
+}
+
+body.app-dark .settings-theme-thumb {
+  background: #3f3f46;
+}
+
+body.app-dark .app-theme-toggle[aria-pressed="false"] .settings-theme-light,
+body.app-dark .app-theme-toggle[aria-pressed="true"] .settings-theme-dark {
+  color: #bfdbfe;
+}
+
+body.app-dark .settings-notification-action {
+  border-color: #1e3a8a;
+  background: #172554;
+  color: #bfdbfe;
+}
+
+body.app-dark #enablePushNotificationsBtn[aria-pressed="true"] .settings-notification-action {
+  border-color: #7f1d1d;
+  background: #450a0a;
+  color: #fecaca;
 }
 
 body.app-dark .settings-action-status {

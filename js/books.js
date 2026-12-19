@@ -248,8 +248,9 @@ function subscribeToBooks(schoolId) {
   }, { once: true });
 }
 
-async function initializeBooksPage() {
+async function initializeBooksPage(options = {}) {
   if (booksAccessLoading) return;
+  const refresh = options.refresh === true;
   const cachedStudentId = booksStudentId;
   const cachedSchoolId = booksSchoolId;
   let matchingCachedCatalog = false;
@@ -257,11 +258,12 @@ async function initializeBooksPage() {
   booksAccessVerified = false;
   booksGraduatedAccess = false;
   hideBooksNotice();
+  if (refresh) window.setStudentRefreshButtonState?.("refreshBooksCatalog", true);
   if (allCatalogBooks.length === 0) showBooksCatalogLoading();
 
   try {
     if (!window.supabaseClient) throw new Error("The database client is unavailable.");
-    const authCtx = await window.getAuthContext?.();
+    const authCtx = await window.getAuthContext?.(refresh);
     if (authCtx?.authError) throw authCtx.authError;
     const authUser = authCtx?.user || null;
     if (!authUser?.id) {
@@ -347,6 +349,7 @@ async function initializeBooksPage() {
     showBooksNotice(booksErrorMessage(error), "error", () => initializeBooksPage());
   } finally {
     booksAccessLoading = false;
+    if (refresh) await window.finishStudentRefreshButton?.("refreshBooksCatalog");
   }
 }
 
@@ -527,6 +530,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   document
     .getElementById("nextBooksPage")
     ?.addEventListener("click", () => loadBookCatalog({ append: true }));
+  document
+    .getElementById("refreshBooksCatalog")
+    ?.addEventListener("click", () => void initializeBooksPage({ refresh: true }));
   restoreCachedBooksPage();
   initializeBooksPage();
 });

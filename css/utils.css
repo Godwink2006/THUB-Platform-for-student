@@ -348,3 +348,26 @@ button.is-refreshing {
   cursor: wait !important;
   opacity: 0.85;
 }
+
+button.is-refreshing > i {
+  animation: thub-refresh-icon-spin 800ms linear infinite !important;
+  transform-origin: center;
+}
+
+@keyframes thub-refresh-icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+button[id^="refresh"] {
+  inline-size: 42px;
+  min-inline-size: 42px;
+  min-height: 42px;
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+button[id^="refresh"] > i {
+  margin: 0 !important;
+}

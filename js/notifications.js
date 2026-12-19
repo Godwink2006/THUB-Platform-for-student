@@ -5,6 +5,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   await window.studentPageCache?.ready;
   const notificationList = document.getElementById("fullNotificationList");
   const markAllReadBtn = document.getElementById("markAllReadBtn");
+  const refreshBtn = document.getElementById("refreshNotifications");
   const nextBtn = document.getElementById("nextNotifications");
   const tabs = document.querySelectorAll(".notif-tab");
 
@@ -39,15 +40,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  async function fetchNotifications() {
+  async function fetchNotifications(options = {}) {
     if (loading) return;
     loading = true;
+    const showRefreshState = options.refresh === true;
+    if (showRefreshState) window.setStudentRefreshButtonState?.(refreshBtn, true);
     const realtimeVersionAtRequest = notificationsRealtimeVersion;
     if (!notificationsData.length) {
       notificationList.innerHTML = '<div class="notifications-loading-state"><i class="fa-solid fa-spinner fa-spin notification-loading-icon" aria-hidden="true"></i>Loading notifications...</div>';
     }
 
     try {
+      if (showRefreshState) await window.getAuthContext?.(true);
       const { data, error } = await window.supabaseClient
         .from("notifications")
         .select("*")
@@ -79,6 +83,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     } finally {
       loading = false;
+      if (showRefreshState) await window.finishStudentRefreshButton?.(refreshBtn);
     }
   }
 
@@ -301,6 +306,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  refreshBtn?.addEventListener("click", () => void fetchNotifications({ refresh: true }));
   nextBtn.addEventListener("click", loadNextNotifications);
 
   tabs.forEach((tab) => {

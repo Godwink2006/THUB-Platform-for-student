@@ -437,6 +437,34 @@ body.app-dark .delete-notification:hover:not(:disabled) {
   font-size: 12px;
 }
 
+.notifications-refresh-button {
+  display: inline-flex;
+  width: 40px;
+  min-height: 40px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #dbe3ef;
+  border-radius: 50%;
+  background: #fff;
+  color: #334155;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.notifications-refresh-button:hover:not(:disabled) {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+body.app-dark .notifications-refresh-button {
+  border-color: #3f3f46;
+  background: #1c1c1c;
+  color: #e4e4e7;
+}
+
 body.app-dark .notif-tab:hover:not(.active) {
   background: #333338;
 }

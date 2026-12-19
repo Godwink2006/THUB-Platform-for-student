@@ -47,18 +47,21 @@ async function initSettingsPage() {
         <button type="button" class="settings-link-row app-theme-toggle" id="appThemeToggle" aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">
           <span class="settings-link-icon"><i class="fa-solid fa-palette" aria-hidden="true"></i></span>
           <h2>Appearance</h2>
-          <span class="settings-theme-mode">Dark mode</span>
-          <i class="fa-solid fa-chevron-right settings-link-arrow" aria-hidden="true"></i>
+          <span class="settings-theme-switch" aria-hidden="true">
+            <span class="settings-theme-option settings-theme-light">Light</span>
+            <span class="settings-theme-option settings-theme-dark">Dark</span>
+            <span class="settings-theme-thumb"></span>
+          </span>
         </button>
         <a class="settings-link-row" href="school-information.html">
           <span class="settings-link-icon"><i class="fa-solid fa-school" aria-hidden="true"></i></span>
           <h2>School Information</h2>
           <i class="fa-solid fa-chevron-right settings-link-arrow" aria-hidden="true"></i>
         </a>
-        <button id="enablePushNotificationsBtn" type="button" class="settings-link-row">
+        <button id="enablePushNotificationsBtn" type="button" class="settings-link-row" aria-pressed="false">
           <span class="settings-link-icon"><i class="fa-solid fa-bell" aria-hidden="true"></i></span>
           <h2>Push Notifications</h2>
-          <i class="fa-solid fa-chevron-right settings-link-arrow" aria-hidden="true"></i>
+          <span class="settings-notification-action">Enable</span>
         </button>
         <p class="settings-action-status" id="pushNotificationStatus" aria-live="polite">Choose whether T-HUB notifications are enabled on this device.</p>
         <button id="clearBrowserDataBtn" type="button" class="settings-link-row settings-logout-row">
@@ -191,10 +194,15 @@ async function initPushNotificationSetup() {
     status.classList.remove("is-success", "is-pending", "is-error");
     if (state) status.classList.add(`is-${state}`);
   };
+  const setActionLabel = (label) => {
+    const action = button.querySelector(".settings-notification-action");
+    if (action) action.textContent = label;
+  };
 
   const supported = "serviceWorker" in navigator && "Notification" in window && "PushManager" in window;
   if (!supported || !window.isSecureContext) {
     button.disabled = true;
+    setActionLabel("Unavailable");
     setStatus("Push notifications need a supported browser and a secure HTTPS connection.", "error");
     return;
   }
@@ -204,13 +212,17 @@ async function initPushNotificationSetup() {
   let statusOverride = null;
 
   const renderState = () => {
+    button.setAttribute("aria-pressed", String(isEnabled));
     if (Notification.permission === "denied") {
+      button.setAttribute("aria-pressed", "false");
       button.disabled = false;
+      setActionLabel("Enable");
       button.setAttribute("aria-label", "Try push notification setup again");
       setStatus("Notifications are blocked by your browser. Allow them in this site’s browser settings, then tap Push Notifications to try again.", "error");
       return;
     }
     button.disabled = false;
+    setActionLabel(isEnabled ? "Disable" : "Enable");
     button.setAttribute("aria-label", isEnabled ? "Disable push notifications on this device" : "Enable push notifications on this device");
     if (statusOverride) {
       setStatus(statusOverride.message, statusOverride.state);

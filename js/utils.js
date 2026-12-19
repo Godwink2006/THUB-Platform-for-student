@@ -19,14 +19,6 @@ function applySavedAppTheme() {
     toggle.setAttribute("aria-pressed", String(dark));
     toggle.setAttribute("aria-label", label);
     toggle.title = label;
-    const modeLabel = toggle.querySelector(".settings-theme-mode");
-    if (modeLabel) {
-      modeLabel.textContent = dark ? "Light mode" : "Dark mode";
-    } else {
-      toggle.innerHTML = dark
-        ? '<i class="fa-solid fa-sun" aria-hidden="true"></i><span>Light mode</span>'
-        : '<i class="fa-solid fa-moon" aria-hidden="true"></i><span>Dark mode</span>';
-    }
   };
 
   if (toggle) updateToggle(isDark);
@@ -40,14 +32,6 @@ function applySavedAppTheme() {
       const label = dark ? "Switch to light mode" : "Switch to dark mode";
       themeToggle.setAttribute("aria-label", label);
       themeToggle.title = label;
-      const modeLabel = themeToggle.querySelector(".settings-theme-mode");
-      if (modeLabel) {
-        modeLabel.textContent = dark ? "Light mode" : "Dark mode";
-      } else {
-        themeToggle.innerHTML = dark
-          ? '<i class="fa-solid fa-sun" aria-hidden="true"></i><span>Light mode</span>'
-          : '<i class="fa-solid fa-moon" aria-hidden="true"></i><span>Dark mode</span>';
-      }
     });
   };
   if (toggle && !toggle.dataset.themeBound) {
@@ -1286,9 +1270,8 @@ window.setStudentRefreshButtonState = function (buttonOrId, isRefreshing) {
   button.disabled = isRefreshing;
   button.setAttribute("aria-busy", String(isRefreshing));
   button.classList.toggle("is-refreshing", isRefreshing);
-  button.innerHTML = isRefreshing
-    ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>'
-    : '<i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+  const refreshIcon = button.querySelector("i");
+  if (refreshIcon) refreshIcon.classList.toggle("fa-spin", isRefreshing);
 };
 
 window.finishStudentRefreshButton = async function (buttonOrId, minDurationMs = 350) {
