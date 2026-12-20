@@ -479,9 +479,10 @@ p.subtitle {
   height: 22px;
   place-items: center;
   padding: 0 6px;
-  background: #f1f5f9;
-  color: #475569;
+  background: #475569;
+  color: #ffff;
   font-size: 11px;
+  border-radius: 20px;
   font-weight: 600;
   border: 0.5px solid #e2e8f0;
 }
@@ -524,20 +525,20 @@ p.subtitle {
   font-weight: 600;
 }
 .status-success {
-  background: rgba(16, 185, 129, 0.12);
-  color: #059669;
+  background: #059669;
+  color: #ffff;
 }
 .status-danger {
-  background: rgba(239, 68, 68, 0.12);
-  color: #dc2626;
+  background: #dc2626;
+  color: #ffff;
 }
 .status-warning {
-  background: rgba(245, 158, 11, 0.15);
-  color: #b45309;
+  background: #b45309;
+  color: #ffff;
 }
 .status-neutral {
-  background: #f1f5f9;
-  color: #475569;
+  background: #475569;
+  color: #ffff;
 }
 
 .history-refresh-button {
@@ -641,8 +642,7 @@ body.app-dark .toolbar input::placeholder {
 }
 
 body.app-dark .history-date,
-body.app-dark .history-group h3 > span,
-body.app-dark .history-count-pill {
+body.app-dark .history-group h3 > span {
   border-color: #3f3f46;
   background: #27272a;
   color: #cbd5e1;
@@ -686,26 +686,6 @@ body.app-dark .fee-items,
 body.app-dark .fee-item-row {
   border-color: #3f3f46;
   background: #22252b;
-  color: #e4e4e7;
-}
-
-body.app-dark .status-success {
-  background: rgba(16, 185, 129, 0.18);
-  color: #6ee7b7;
-}
-
-body.app-dark .status-danger {
-  background: rgba(239, 68, 68, 0.18);
-  color: #fca5a5;
-}
-
-body.app-dark .status-warning {
-  background: rgba(245, 158, 11, 0.18);
-  color: #fcd34d;
-}
-
-body.app-dark .status-neutral {
-  background: #3f3f46;
   color: #e4e4e7;
 }
 
@@ -756,8 +736,7 @@ body.app-dark .toolbar input::placeholder {
 }
 
 body.app-dark .history-date,
-body.app-dark .history-group h3 > span,
-body.app-dark .history-count-pill {
+body.app-dark .history-group h3 > span {
   border-color: #3f3f46;
   background: #27272a;
   color: #cbd5e1;
@@ -801,25 +780,5 @@ body.app-dark .fee-items,
 body.app-dark .fee-item-row {
   border-color: #3f3f46;
   background: #22252b;
-  color: #e4e4e7;
-}
-
-body.app-dark .status-success {
-  background: rgba(16, 185, 129, 0.18);
-  color: #6ee7b7;
-}
-
-body.app-dark .status-danger {
-  background: rgba(239, 68, 68, 0.18);
-  color: #fca5a5;
-}
-
-body.app-dark .status-warning {
-  background: rgba(245, 158, 11, 0.18);
-  color: #fcd34d;
-}
-
-body.app-dark .status-neutral {
-  background: #3f3f46;
   color: #e4e4e7;
 }
