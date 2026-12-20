@@ -392,6 +392,7 @@ body.app-dark .settings-refresh-button:hover:not(:disabled) {
   }
 }
 
+
 .clear-data-card {
   width: min(100%, 360px);
   padding: 20px;
@@ -734,5 +735,129 @@ body.app-dark .settings-logout-row .settings-link-icon {
 
   .settings-action-status {
     padding: 0 14px 14px 70px;
+  }
+}
+
+/* Match the parent portal's compact settings controls. */
+.settings-row-copy {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 4px;
+  text-align: left;
+}
+
+.settings-row-copy strong {
+  color: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.settings-row-copy small {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.settings-notifications-row {
+  cursor: default;
+}
+
+.settings-notifications-row:hover,
+.settings-notifications-row:focus-visible {
+  background: transparent;
+  color: #172033;
+}
+
+.settings-notifications-row .settings-action-status {
+  margin: 0;
+  padding: 0;
+}
+
+button.settings-notification-action {
+  flex: 0 0 auto;
+  min-width: 82px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 20px;
+  background: #2563eb;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button.settings-notification-action:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.settings-appearance-switch {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 54px;
+  width: 54px;
+  height: 30px;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid #b6c2d2;
+  border-radius: 20px;
+  background: #cbd5e1;
+  transition: background 180ms ease, border-color 180ms ease;
+}
+
+.settings-appearance-thumb {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+  transform: translateX(0);
+  transition: transform 180ms ease;
+}
+
+#appThemeToggle.is-dark .settings-appearance-switch {
+  border-color: #2563eb;
+  background: #2563eb;
+}
+
+#appThemeToggle.is-dark .settings-appearance-thumb {
+  transform: translateX(24px);
+}
+
+body.app-dark .settings-row-copy small {
+  color: #a1a1aa;
+}
+
+body.app-dark .settings-notifications-row:hover,
+body.app-dark .settings-notifications-row:focus-visible {
+  background: transparent;
+  color: #f8fafc;
+}
+
+body.app-dark button.settings-notification-action {
+  border: 0;
+  background: #2563eb;
+  color: #fff;
+}
+
+body.app-dark .settings-appearance-switch {
+  border-color: #666;
+  background: #555;
+}
+
+body.app-dark #appThemeToggle.is-dark .settings-appearance-switch {
+  border-color: #2563eb;
+  background: #2563eb;
+}
+
+@media (max-width: 600px) {
+  .settings-row-copy strong {
+    font-size: 16px;
   }
 }

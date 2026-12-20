@@ -100,8 +100,8 @@
 }
 
 .subject-badge {
-  background: #dcfce7;
-  color: #166534;
+  background: #166534;
+  color: #ffff;
   padding: 4px 10px;
   font-size: 12px;
   font-weight: 600;
@@ -234,12 +234,12 @@ th {
 }
 
 .status-tag.present {
-  background: #dcfce7;
-  color: #166534;
+  background: #166534;
+  color: #ffff;
 }
 .status-tag.absent {
-  background: #fee2e2;
-  color: #991b1b;
+  background: #991b1b;
+  color: #ffff;
 }
 
 .attendance-empty-state {
@@ -297,17 +297,6 @@ body.app-dark .text-green {
 
 body.app-dark .text-red,
 body.app-dark .attendance-state-error {
-  color: #fca5a5;
-}
-
-body.app-dark .subject-badge,
-body.app-dark .status-tag.present {
-  background: rgba(16, 185, 129, 0.18);
-  color: #6ee7b7;
-}
-
-body.app-dark .status-tag.absent {
-  background: rgba(239, 68, 68, 0.18);
   color: #fca5a5;
 }
 

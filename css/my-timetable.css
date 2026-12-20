@@ -168,8 +168,8 @@ body.timetable-access-checking .timetable-container {
 
 .day-card-header .lesson-count {
   font-size: 0.75rem;
-  background-color: #f3f4f6;
-  color: #4b5563;
+  background-color: #4b5563;
+  color: #ffff;
   padding: 3px 8px;
   font-weight: 500;
 }

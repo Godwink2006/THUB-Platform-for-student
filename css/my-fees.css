@@ -159,13 +159,13 @@ select {
 }
 
 .badge.paid {
-  background-color: rgba(16, 185, 129, 0.1);
-  color: #10b981;
+  background-color: #10b981;
+  color: #ffff;
 }
 
 .badge.unpaid {
-  background-color: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
+  background-color: #ef4444;
+  color: #ffff;
 }
 
 .badge.partial,
@@ -315,22 +315,6 @@ body.app-dark .breakdown-list,
 body.app-dark .empty-state,
 body.app-dark .general-payment {
   color: #a1a1aa;
-}
-
-body.app-dark .badge.paid {
-  background: rgba(16, 185, 129, 0.18);
-  color: #6ee7b7;
-}
-
-body.app-dark .badge.unpaid {
-  background: rgba(239, 68, 68, 0.18);
-  color: #fca5a5;
-}
-
-body.app-dark .badge.partial,
-body.app-dark .badge.Partial {
-  background: #422006;
-  color: #fcd34d;
 }
 
 body.app-dark .amount-balance {

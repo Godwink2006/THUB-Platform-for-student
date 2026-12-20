@@ -531,8 +531,6 @@ body.app-dark .student-attendance-copy p {
   max-width: 100%;
   padding: 4px 9px;
   border-radius: 20px;
-  background: #eff6ff;
-  color: #1d4ed8;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
@@ -540,18 +538,18 @@ body.app-dark .student-attendance-copy p {
 }
 
 .dashboard-announcement .announcement-status--red {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: #b91c1c;
+  color: #ffff;
 }
 
 .dashboard-announcement .announcement-status--yellow {
-  background: #fef3c7;
-  color: #92400e;
+  background: #92400e;
+  color: #ffff;
 }
 
 .dashboard-announcement .announcement-status--blue {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: #1d4ed8;
+  color: #ffff;
 }
 
 body.app-dark{
@@ -639,21 +637,6 @@ body.app-dark .dashboard-announcement-footer {
 
 body.app-dark .dashboard-announcement .announcement-status {
   border: 1px solid currentColor;
-}
-
-body.app-dark .dashboard-announcement .announcement-status--red {
-  background: #7f1d1d;
-  color: #fecaca;
-}
-
-body.app-dark .dashboard-announcement .announcement-status--yellow {
-  background: #713f12;
-  color: #fde68a;
-}
-
-body.app-dark .dashboard-announcement .announcement-status--blue {
-  background: #1e3a8a;
-  color: #bfdbfe;
 }
 
 body.app-dark .dashboard-announcement-empty .fa-bullhorn {

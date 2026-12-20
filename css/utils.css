@@ -345,13 +345,27 @@ html.thub-fallback-enter-fade body.student-app-page > :not(.student-bottom-nav):
 }
 
 button.is-refreshing {
+  background-color: #2563eb !important;
+  border-color: #2563eb !important;
+  color: #fff !important;
   cursor: wait !important;
   opacity: 0.85;
 }
 
 button.is-refreshing > i {
   animation: thub-refresh-icon-spin 800ms linear infinite !important;
+  color: #fff !important;
   transform-origin: center;
+}
+
+body.app-dark button.is-refreshing {
+  background-color: #2563eb !important;
+  border-color: #2563eb !important;
+  color: #fff !important;
+}
+
+body.app-dark button.is-refreshing > i {
+  color: #fff !important;
 }
 
 @keyframes thub-refresh-icon-spin {
@@ -370,4 +384,86 @@ button[id^="refresh"] {
 
 button[id^="refresh"] > i {
   margin: 0 !important;
+}
+
+button[id^="refresh"],
+body.app-dark button[id^="refresh"] {
+  background-color: #2563eb !important;
+  border-color: #2563eb !important;
+  color: #fff !important;
+}
+
+button[id^="refresh"] > i,
+body.app-dark button[id^="refresh"] > i {
+  color: #fff !important;
+}
+
+img[data-student-photo-view="true"] {
+  cursor: zoom-in;
+}
+
+img[data-student-photo-view="true"]:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+}
+
+.student-photo-viewer {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(96vw, 1200px);
+  max-height: 94vh;
+  margin: auto;
+  padding: 46px 14px 14px;
+  overflow: hidden;
+  border: 1px solid #dbe3ef;
+  border-radius: 20px;
+  background: #fff;
+  color: #172033;
+}
+
+.student-photo-viewer::backdrop {
+  background: rgb(15 23 42 / 72%);
+}
+
+.student-photo-viewer-image {
+  display: block;
+  max-width: min(92vw, 1160px);
+  max-height: 82vh;
+  object-fit: contain;
+  border-radius: 20px;
+}
+
+.student-photo-viewer-caption {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.student-photo-viewer-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid #dbe3ef;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #172033;
+  cursor: pointer;
+}
+
+body.app-dark .student-photo-viewer {
+  border-color: #444;
+  background: #222;
+  color: #fff;
+}
+
+body.app-dark .student-photo-viewer-close {
+  border-color: #555;
+  background: #333;
+  color: #fff;
 }

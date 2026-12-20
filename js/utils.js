@@ -16,6 +16,8 @@ function applySavedAppTheme() {
 
   const updateToggle = (dark) => {
     const label = dark ? "Switch to light mode" : "Switch to dark mode";
+    toggle.classList.toggle("is-dark", dark);
+    toggle.setAttribute("aria-checked", String(dark));
     toggle.setAttribute("aria-pressed", String(dark));
     toggle.setAttribute("aria-label", label);
     toggle.title = label;
@@ -28,6 +30,8 @@ function applySavedAppTheme() {
     document.documentElement.classList.toggle("app-dark", dark);
     document.body.classList.toggle("app-dark", dark);
     document.querySelectorAll(".app-theme-toggle").forEach((themeToggle) => {
+      themeToggle.classList.toggle("is-dark", dark);
+      themeToggle.setAttribute("aria-checked", String(dark));
       themeToggle.setAttribute("aria-pressed", String(dark));
       const label = dark ? "Switch to light mode" : "Switch to dark mode";
       themeToggle.setAttribute("aria-label", label);
@@ -1291,3 +1295,95 @@ window.finishStudentRefreshButton = async function (buttonOrId, minDurationMs = 
 
   window.setStudentRefreshButtonState(button, false);
 };
+
+function isStudentPhotoViewCandidate(image) {
+  if (!(image instanceof HTMLImageElement)) return false;
+  if (image.closest(".student-photo-viewer")) return false;
+  if (image.closest("a, button")) return false;
+  const source = image.getAttribute("src") || image.currentSrc || "";
+  if (!source || /^data:image\/svg/i.test(source)) return false;
+  try {
+    const pathname = new URL(source, window.location.href).pathname.toLowerCase();
+    if (pathname.endsWith(".svg") || pathname.includes("/icons/") || pathname.includes("flaticon.com/")) return false;
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+function prepareStudentPhotoForViewing(image) {
+  if (!isStudentPhotoViewCandidate(image)) return;
+  if (image.dataset.studentPhotoView === "true") return;
+  const description = image.alt?.trim() ||
+    image.closest(".book-card")?.querySelector(".book-card-title")?.textContent?.trim() ||
+    "photo";
+  image.alt = description;
+  image.removeAttribute("aria-hidden");
+  image.dataset.studentPhotoView = "true";
+  image.dataset.noAutoIcon = "";
+  image.tabIndex = 0;
+  image.setAttribute("role", "button");
+  image.setAttribute("aria-label", `View larger ${description}`);
+}
+
+function prepareAllStudentPhotos(root = document) {
+  if (root.matches?.("img")) prepareStudentPhotoForViewing(root);
+  root.querySelectorAll?.("img").forEach(prepareStudentPhotoForViewing);
+}
+
+function openStudentPhotoViewer(image) {
+  let dialog = document.getElementById("studentPhotoViewer");
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.id = "studentPhotoViewer";
+    dialog.className = "student-photo-viewer";
+    dialog.setAttribute("aria-label", "Photo preview");
+    dialog.innerHTML = '<button class="student-photo-viewer-close" type="button" aria-label="Close photo preview"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button><img class="student-photo-viewer-image" alt="" /><p class="student-photo-viewer-caption"></p>';
+    document.body.append(dialog);
+    dialog.querySelector(".student-photo-viewer-close").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  }
+  const preview = dialog.querySelector(".student-photo-viewer-image");
+  const caption = dialog.querySelector(".student-photo-viewer-caption");
+  preview.src = image.currentSrc || image.src;
+  preview.alt = image.alt || "Photo preview";
+  caption.textContent = image.alt || "";
+  if (!dialog.open) dialog.showModal();
+}
+
+function initializeStudentPhotoViewer() {
+  prepareAllStudentPhotos();
+  document.addEventListener("click", (event) => {
+    const image = event.target.closest?.("img[data-student-photo-view='true']");
+    if (image) openStudentPhotoViewer(image);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const image = event.target.closest?.("img[data-student-photo-view='true']");
+    if (!image) return;
+    event.preventDefault();
+    openStudentPhotoViewer(image);
+  });
+  const observer = new MutationObserver((mutations) => {
+    mutations.forEach((mutation) => {
+      if (mutation.type === "attributes") prepareStudentPhotoForViewing(mutation.target);
+      mutation.addedNodes.forEach((node) => {
+        if (node.nodeType === Node.ELEMENT_NODE) prepareAllStudentPhotos(node);
+      });
+    });
+  });
+  observer.observe(document.body, {
+    attributes: true,
+    attributeFilter: ["src", "style", "hidden"],
+    childList: true,
+    subtree: true,
+  });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initializeStudentPhotoViewer, { once: true });
+} else {
+  initializeStudentPhotoViewer();
+}

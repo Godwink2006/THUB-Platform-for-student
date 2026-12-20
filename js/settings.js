@@ -44,26 +44,21 @@ async function initSettingsPage() {
           <h2>My Profile</h2>
           <i class="fa-solid fa-chevron-right settings-link-arrow" aria-hidden="true"></i>
         </a>
-        <button type="button" class="settings-link-row app-theme-toggle" id="appThemeToggle" aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">
+        <button type="button" class="settings-link-row app-theme-toggle" id="appThemeToggle" role="switch" aria-label="Switch to dark mode" aria-checked="false" aria-pressed="false" title="Switch to dark mode">
           <span class="settings-link-icon"><i class="fa-solid fa-palette" aria-hidden="true"></i></span>
-          <h2>Appearance</h2>
-          <span class="settings-theme-switch" aria-hidden="true">
-            <span class="settings-theme-option settings-theme-light">Light</span>
-            <span class="settings-theme-option settings-theme-dark">Dark</span>
-            <span class="settings-theme-thumb"></span>
-          </span>
+          <span class="settings-row-copy"><strong>Appearance</strong><small>Light or dark theme</small></span>
+          <span class="settings-appearance-switch" aria-hidden="true"><span class="settings-appearance-thumb"></span></span>
         </button>
         <a class="settings-link-row" href="school-information.html">
           <span class="settings-link-icon"><i class="fa-solid fa-school" aria-hidden="true"></i></span>
           <h2>School Information</h2>
           <i class="fa-solid fa-chevron-right settings-link-arrow" aria-hidden="true"></i>
         </a>
-        <button id="enablePushNotificationsBtn" type="button" class="settings-link-row" aria-pressed="false">
+        <div class="settings-link-row settings-notifications-row">
           <span class="settings-link-icon"><i class="fa-solid fa-bell" aria-hidden="true"></i></span>
-          <h2>Push Notifications</h2>
-          <span class="settings-notification-action">Enable</span>
-        </button>
-        <p class="settings-action-status" id="pushNotificationStatus" aria-live="polite">Choose whether T-HUB notifications are enabled on this device.</p>
+          <span class="settings-row-copy"><strong>Push Notifications</strong><small class="settings-action-status" id="pushNotificationStatus" aria-live="polite">Checking this device…</small></span>
+          <button id="enablePushNotificationsBtn" type="button" class="settings-notification-action" role="switch" aria-label="Enable push notifications on this device" aria-checked="false" aria-pressed="false">Enable</button>
+        </div>
         <button id="clearBrowserDataBtn" type="button" class="settings-link-row settings-logout-row">
           <span class="settings-link-icon"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></span>
           <h2>Log Out</h2>
@@ -197,6 +192,7 @@ async function initPushNotificationSetup() {
   const setActionLabel = (label) => {
     const action = button.querySelector(".settings-notification-action");
     if (action) action.textContent = label;
+    else button.textContent = label;
   };
 
   const supported = "serviceWorker" in navigator && "Notification" in window && "PushManager" in window;
@@ -212,8 +208,10 @@ async function initPushNotificationSetup() {
   let statusOverride = null;
 
   const renderState = () => {
+    button.setAttribute("aria-checked", String(isEnabled));
     button.setAttribute("aria-pressed", String(isEnabled));
     if (Notification.permission === "denied") {
+      button.setAttribute("aria-checked", "false");
       button.setAttribute("aria-pressed", "false");
       button.disabled = false;
       setActionLabel("Enable");
@@ -277,6 +275,7 @@ async function initPushNotificationSetup() {
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
     statusOverride = null;
+    setActionLabel(isEnabled ? "Disabling" : "Enabling");
     setStatus(isEnabled ? "Turning notifications off…" : "Setting up push notifications…", "pending");
     try {
       if (isEnabled) {
