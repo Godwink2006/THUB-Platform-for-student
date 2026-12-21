@@ -1,8 +1,10 @@
 const MY_TIMETABLE_CACHE_PAGE = "my-timetable";
+const MY_TIMETABLE_CACHE_MAX_AGE_MS = 5 * 60 * 1000;
 let allCurrentLessons = [];
 let timetableAccessLoading = false;
 let timetableCacheRestored = false;
 let cachedTimetableData = null;
+let cachedTimetableSavedAt = 0;
 
 function cachedTimetableMatchesSession(cachedUserId) {
   if (!cachedUserId) return false;
@@ -44,6 +46,7 @@ function restoreCachedTimetable() {
   }
 
   cachedTimetableData = { ...cached.data, studentId: cached.userId };
+  cachedTimetableSavedAt = Number(cached.savedAt) || 0;
   timetableCacheRestored = true;
   renderTimetableData(cachedTimetableData);
   return true;
@@ -65,6 +68,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 async function initMyTimetable(options = {}) {
   if (timetableAccessLoading) return;
   const forceRefresh = options.forceRefresh === true;
+  // Timetable changes are infrequent. A recent, session-matched copy avoids
+  // waiting on several database round trips each time the page opens.
+  if (
+    !forceRefresh &&
+    timetableCacheRestored &&
+    cachedTimetableSavedAt > 0 &&
+    Date.now() - cachedTimetableSavedAt < MY_TIMETABLE_CACHE_MAX_AGE_MS
+  ) return;
+
   timetableAccessLoading = true;
   if (forceRefresh) setTimetableRefreshState(true);
 
@@ -174,9 +186,10 @@ async function initMyTimetable(options = {}) {
     }
   } catch (err) {
     console.error("Timetable Load Error:", err);
-    window.studentPageCache?.clearLast(MY_TIMETABLE_CACHE_PAGE);
-    timetableCacheRestored = false;
-    renderEmptyState(window.getSupabaseErrorMessage?.(err, "Failed to load timetable schedule."));
+    if (!timetableCacheRestored) {
+      window.studentPageCache?.clearLast(MY_TIMETABLE_CACHE_PAGE);
+      renderEmptyState(window.getSupabaseErrorMessage?.(err, "Failed to load timetable schedule."));
+    }
   } finally {
     timetableAccessLoading = false;
     if (forceRefresh) await window.finishStudentRefreshButton?.("refreshMyTimetable");
@@ -198,6 +211,7 @@ async function saveTimetableCache(studentId, schoolId, classId) {
     lessons: allCurrentLessons,
   };
   await window.studentPageCache?.write(MY_TIMETABLE_CACHE_PAGE, studentId, cachedTimetableData);
+  cachedTimetableSavedAt = Date.now();
   timetableCacheRestored = true;
 }
 
