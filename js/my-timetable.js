@@ -254,30 +254,21 @@ async function loadStudentClassSchedule(classId, schoolId) {
     .eq("class_id", classId)
     .eq("status", "Active");
 
-  let subjectsQuery = supabaseClient.from("subjects").select("id, name");
-  let periodsQuery = supabaseClient.from("periods").select("id, name, start_time, end_time");
-
   if (schoolId) {
     classQuery = classQuery.eq("school_id", schoolId);
     ttQuery = ttQuery.eq("school_id", schoolId);
-    subjectsQuery = subjectsQuery.eq("school_id", schoolId);
-    periodsQuery = periodsQuery.eq("school_id", schoolId);
   }
 
   const [
     { data: classData, error: classError },
     { data: timetableTeachers, error: teachersError },
     { data: timetables, error: ttErr },
-    subjectsRes,
-    periodsRes,
   ] = await Promise.all([
     classQuery.maybeSingle(),
     supabaseClient.rpc("student_timetable_teacher_names", {
       p_class_id: classId,
     }),
     ttQuery.order("created_at", { ascending: false }),
-    subjectsQuery,
-    periodsQuery,
   ]);
 
   if (classError) throw classError;
@@ -286,9 +277,6 @@ async function loadStudentClassSchedule(classId, schoolId) {
     console.error("Timetable Fetch Error:", ttErr);
     throw ttErr;
   }
-  if (subjectsRes.error) throw subjectsRes.error;
-  if (periodsRes.error) throw periodsRes.error;
-
   if (classData) {
     const classNameEl = document.getElementById("classNameDisplay");
     if (classNameEl) classNameEl.textContent = classData.name;
@@ -322,10 +310,12 @@ async function loadStudentClassSchedule(classId, schoolId) {
     return false;
   }
 
-  const { data: rawLessons, error: lessonsErr } = await supabaseClient
+  let lessonsQuery = supabaseClient
     .from("timetable_lessons")
     .select("id, day_of_week, is_break, subject_id, teacher_id, period_id")
     .eq("timetable_id", activeTimetable.id);
+  if (schoolId) lessonsQuery = lessonsQuery.eq("school_id", schoolId);
+  const { data: rawLessons, error: lessonsErr } = await lessonsQuery;
 
   if (lessonsErr) {
     console.error("Lessons Fetch Error:", lessonsErr);
@@ -335,6 +325,29 @@ async function loadStudentClassSchedule(classId, schoolId) {
     renderEmptyState("No timetable found.");
     return false;
   }
+
+  const subjectIds = [...new Set(rawLessons.map((lesson) => lesson.subject_id).filter(Boolean))];
+  const periodIds = [...new Set(rawLessons.map((lesson) => lesson.period_id).filter(Boolean))];
+  const subjectsQuery = subjectIds.length
+    ? (() => {
+        let query = supabaseClient.from("subjects").select("id, name").in("id", subjectIds);
+        if (schoolId) query = query.eq("school_id", schoolId);
+        return query;
+      })()
+    : Promise.resolve({ data: [], error: null });
+  const periodsQuery = periodIds.length
+    ? (() => {
+        let query = supabaseClient
+          .from("periods")
+          .select("id, name, start_time, end_time")
+          .in("id", periodIds);
+        if (schoolId) query = query.eq("school_id", schoolId);
+        return query;
+      })()
+    : Promise.resolve({ data: [], error: null });
+  const [subjectsRes, periodsRes] = await Promise.all([subjectsQuery, periodsQuery]);
+  if (subjectsRes.error) throw subjectsRes.error;
+  if (periodsRes.error) throw periodsRes.error;
 
   const subjectsMap = new Map((subjectsRes.data || []).map((s) => [s.id, s]));
   const periodsMap = new Map((periodsRes.data || []).map((p) => [p.id, p]));
