@@ -304,7 +304,7 @@ body.app-dark .grades-filter-button:hover:not(:disabled) {
 
 .status-badge.transferred {
   background-color: #0369a1;
-  color: #ffff;
+  color: #fff;
 }
 
 .status-badge.graduated {
