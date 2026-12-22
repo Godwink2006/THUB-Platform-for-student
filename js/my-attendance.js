@@ -1,4 +1,9 @@
 let allAttendanceRecords = [];
+let attendanceLoadContext = null;
+let attendanceAcademicYears = [];
+let attendanceYearCache = new Map();
+let attendanceYearRequestId = 0;
+let cachedAttendanceYearId = "";
 const MY_ATTENDANCE_CACHE_PAGE = "my-attendance";
 let attendanceLoading = false;
 
@@ -35,7 +40,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (event.target) {
           event.target.dataset.userSelected = "true";
         }
-        applyFiltersAndRender();
+        if (id === "academicYearFilter") {
+          void loadAttendanceYear(event.target?.value || "", { persist: true });
+        } else {
+          applyFiltersAndRender();
+        }
       });
     });
   void loadStudentAttendanceData();
@@ -61,12 +70,21 @@ function restoreCachedAttendance() {
   const cached = window.studentPageCache?.readLast(MY_ATTENDANCE_CACHE_PAGE);
   if (
     !cached?.data ||
-    cached.data.filterScope !== "active_defaults" ||
+    !["selected_year", "active_defaults"].includes(cached.data.filterScope) ||
     !Array.isArray(cached.data.records) ||
     !cachedAttendanceMatchesSession(cached.userId)
   ) return false;
 
-  allAttendanceRecords = cached.data.records;
+  const cachedRecords = cached.data.records;
+  cachedAttendanceYearId = String(
+    cached.data.academicYearId ||
+    cachedRecords.find((record) => isAttendanceEntityActive(record.attendance?.academic_years))?.attendance?.academic_year_id ||
+    cachedRecords[0]?.attendance?.academic_year_id ||
+    "",
+  );
+  allAttendanceRecords = cached.data.filterScope === "active_defaults" && cachedAttendanceYearId
+    ? cachedRecords.filter((record) => String(record.attendance?.academic_year_id) === cachedAttendanceYearId)
+    : cachedRecords;
   populateDropdownFilters(allAttendanceRecords);
   applyFiltersAndRender();
   return true;
@@ -94,14 +112,22 @@ async function loadStudentAttendanceData(options = {}) {
       window.location.href = "login.html";
       return;
     }
-    if (refresh) window.studentTransferHistoryIndex = null;
-    await fetchStudentAttendanceRecords(user.id, client);
-    await window.studentPageCache?.write(MY_ATTENDANCE_CACHE_PAGE, user.id, {
-      records: allAttendanceRecords,
-      filterScope: "active_defaults",
-    });
-    populateDropdownFilters(allAttendanceRecords);
-    applyFiltersAndRender();
+    if (refresh) {
+      window.studentTransferHistoryIndex = null;
+      attendanceYearCache.clear();
+      attendanceLoadContext = null;
+    }
+    await prepareStudentAttendanceData(user.id, authCtx?.profile?.school_id, client);
+    populateAcademicYearFilter();
+    const yearFilter = document.getElementById("academicYearFilter");
+    const requestedYear = yearFilter?.dataset.userSelected === "true"
+      ? yearFilter.value
+      : cachedAttendanceYearId;
+    const selectedYear = attendanceAcademicYears.some((year) => String(year.id) === String(requestedYear))
+      ? String(requestedYear)
+      : String(attendanceAcademicYears.find((year) => isAttendanceEntityActive(year))?.id || attendanceAcademicYears[0]?.id || "");
+    if (yearFilter && selectedYear) yearFilter.value = selectedYear;
+    await loadAttendanceYear(selectedYear, { persist: true });
   } catch (error) {
     console.error("Error loading student attendance:", error);
     if (!allAttendanceRecords.length && tableBody) {
@@ -122,117 +148,24 @@ async function loadStudentAttendanceData(options = {}) {
   }
 }
 
-async function fetchStudentAttendanceRecords(userId, client) {
+async function prepareStudentAttendanceData(userId, profileSchoolId, client) {
   const [
     historyIndex,
-    { data: attendanceRecords, error: recordsError },
     { data: attendanceCreators, error: attendanceCreatorsError },
     studentRes,
   ] = await Promise.all([
     window.getStudentTransferHistoryIndex(client),
-    client
-      .from("attendance_records")
-      .select("id, status, created_at, student_id, attendance_id")
-      .eq("student_id", userId),
     client.rpc("student_attendance_creator_names"),
     client
       .from("students")
-      .select("class_id")
+      .select("class_id, school_id")
       .eq("id", userId)
       .maybeSingle(),
   ]);
 
-  if (recordsError) throw recordsError;
-
-  const historicalAttendanceIds = historyIndex?.recordIds?.attendance || new Set();
-  const currentAttendanceRecords = (attendanceRecords || []).filter(
-    (record) => !historicalAttendanceIds.has(String(record.id)),
-  );
-
-  if (!currentAttendanceRecords.length) {
-    allAttendanceRecords = [];
-    return;
-  }
-
-  const attendanceIds = [
-    ...new Set(currentAttendanceRecords.map((record) => record.attendance_id).filter(Boolean)),
-  ];
-
-  let attendanceMap = {};
-  if (attendanceIds.length) {
-    const { data: attendanceSessions, error: attendanceError } = await client
-      .from("attendance")
-      .select(`
-        id,
-        date,
-        term_id,
-        academic_year_id,
-        class_id,
-        teacher_id,
-        subject_id,
-        assessment_id,
-        periods ( id, name ),
-        assessments ( id, name ),
-        terms ( id, name ),
-        academic_years ( id, year_label, status ),
-        classes ( id, name, status, is_archived ),
-        subjects ( id, name )
-      `)
-      .in("id", attendanceIds);
-
-    if (attendanceError) throw attendanceError;
-    attendanceMap = Object.fromEntries(
-      (attendanceSessions || []).map((attendance) => [attendance.id, attendance]),
-    );
-  }
-
-  allAttendanceRecords = currentAttendanceRecords
-    .map((record) => ({
-      ...record,
-      attendance: getOneRelation(attendanceMap[record.attendance_id]),
-    }))
-    .filter((record) => record.attendance)
-    .map((record) => ({
-      ...record,
-      attendance: {
-        ...record.attendance,
-        periods: getOneRelation(record.attendance.periods),
-        assessments: getOneRelation(record.attendance.assessments),
-        terms: getOneRelation(record.attendance.terms),
-        academic_years: getOneRelation(record.attendance.academic_years),
-        classes: getOneRelation(record.attendance.classes),
-        subjects: getOneRelation(record.attendance.subjects),
-      },
-    }));
-
   const teacherNameMap = new Map();
   if (attendanceCreatorsError) {
     console.warn("Could not load attendance author names:", attendanceCreatorsError);
-    // Keep teacher names available on deployments before the scoped lookup is installed.
-    const classIds = [
-      ...new Set(
-        allAttendanceRecords
-          .map((record) => record.attendance.class_id)
-          .filter(Boolean)
-          .map(String),
-      ),
-    ];
-    const teacherNameResults = await Promise.all(
-      classIds.map((classId) =>
-        client.rpc("student_timetable_teacher_names", { p_class_id: classId }),
-      ),
-    );
-    for (const result of teacherNameResults) {
-      if (result.error) {
-        console.warn("Could not load assigned teacher names for attendance:", result.error);
-        continue;
-      }
-      for (const teacher of result.data || []) {
-        if (teacher?.teacher_id && teacher.full_name) {
-          teacherNameMap.set(String(teacher.teacher_id), teacher.full_name);
-        }
-      }
-    }
   } else {
     for (const creator of attendanceCreators || []) {
       if (creator?.creator_id && creator.full_name) {
@@ -241,28 +174,184 @@ async function fetchStudentAttendanceRecords(userId, client) {
     }
   }
 
-  const currentClassId =
-    !studentRes?.error && studentRes?.data?.class_id
-      ? String(studentRes.data.class_id)
-      : "";
+  const schoolId = studentRes?.data?.school_id || profileSchoolId || "";
+  const { data: academicYears, error: yearsError } = await (() => {
+    let query = client.from("academic_years").select("id, year_label, status");
+    if (schoolId) query = query.eq("school_id", schoolId);
+    return query;
+  })();
+  if (yearsError) throw yearsError;
 
-  allAttendanceRecords = allAttendanceRecords.map((record) => {
-    const attendance = record.attendance;
-    const classId = attendance.class_id ? String(attendance.class_id) : "";
-    return {
-      ...record,
-      attendance: {
-        ...attendance,
-        teacher_name: teacherNameMap.get(String(attendance.teacher_id)) || null,
-        classes: attendance.classes
-          ? {
-              ...attendance.classes,
-              is_current_student_class: Boolean(currentClassId && classId === currentClassId),
-            }
-          : attendance.classes,
-      },
-    };
+  attendanceAcademicYears = academicYears || [];
+  attendanceLoadContext = {
+    userId,
+    client,
+    schoolId,
+    teacherNameLookupFailed: Boolean(attendanceCreatorsError),
+    historicalAttendanceIds: historyIndex?.recordIds?.attendance || new Set(),
+    currentClassId: !studentRes?.error && studentRes?.data?.class_id
+      ? String(studentRes.data.class_id)
+      : "",
+    teacherNameMap,
+  };
+}
+
+function populateAcademicYearFilter() {
+  const yearFilter = document.getElementById("academicYearFilter");
+  if (!yearFilter) return;
+  const years = new Map(
+    attendanceAcademicYears.map((year) => [String(year.id), year.year_label || "Academic year"]),
+  );
+  const activeIds = new Set(
+    attendanceAcademicYears
+      .filter((year) => isAttendanceEntityActive(year))
+      .map((year) => String(year.id)),
+  );
+  fillAttendanceFilter(yearFilter, "Academic Year", years, {
+    includeAllOption: false,
+    activeIds,
   });
+}
+
+async function loadAttendanceYear(yearId, options = {}) {
+  if (!attendanceLoadContext || !yearId) return;
+  const requestId = ++attendanceYearRequestId;
+  const cacheKey = String(yearId);
+  const tableBody = document.getElementById("attendanceHistoryTable");
+  if (!attendanceYearCache.has(cacheKey) && tableBody) {
+    tableBody.innerHTML = '<tr><td colspan="5" class="attendance-empty-state">Loading attendance for this academic year...</td></tr>';
+  }
+
+  try {
+    let records = attendanceYearCache.get(cacheKey);
+    if (!records) {
+      const {
+        userId,
+        client,
+        schoolId,
+        currentClassId,
+        teacherNameMap,
+        teacherNameLookupFailed,
+        historicalAttendanceIds,
+      } = attendanceLoadContext;
+      let query = client
+        .from("attendance_records")
+        .select(`
+          id,
+          status,
+          created_at,
+          student_id,
+          attendance_id,
+          attendance!inner (
+            id,
+            date,
+            term_id,
+            academic_year_id,
+            class_id,
+            teacher_id,
+            subject_id,
+            assessment_id,
+            periods ( id, name ),
+            assessments ( id, name ),
+            terms ( id, name ),
+            academic_years ( id, year_label, status ),
+            classes ( id, name, status, is_archived ),
+            subjects ( id, name )
+          )
+        `)
+        .eq("student_id", userId)
+        .eq("attendance.academic_year_id", cacheKey);
+      if (schoolId) query = query.eq("school_id", schoolId);
+      const { data: attendanceRecords, error } = await query;
+      if (error) throw error;
+
+      records = (attendanceRecords || [])
+        .filter((record) => !historicalAttendanceIds.has(String(record.id)))
+        .map((record) => {
+          const rawAttendance = getOneRelation(record.attendance);
+          if (!rawAttendance) return null;
+          const attendance = {
+            ...rawAttendance,
+            periods: getOneRelation(rawAttendance.periods),
+            assessments: getOneRelation(rawAttendance.assessments),
+            terms: getOneRelation(rawAttendance.terms),
+            academic_years: getOneRelation(rawAttendance.academic_years),
+            classes: getOneRelation(rawAttendance.classes),
+            subjects: getOneRelation(rawAttendance.subjects),
+          };
+          const classId = attendance.class_id ? String(attendance.class_id) : "";
+          return {
+            ...record,
+            attendance: {
+              ...attendance,
+              teacher_name: teacherNameMap.get(String(attendance.teacher_id)) || null,
+              classes: attendance.classes
+                ? {
+                    ...attendance.classes,
+                    is_current_student_class: Boolean(currentClassId && classId === currentClassId),
+                  }
+                : attendance.classes,
+            },
+          };
+        })
+        .filter(Boolean);
+
+      if (teacherNameLookupFailed && records.length) {
+        const classIds = [...new Set(records
+          .map((record) => record.attendance?.class_id)
+          .filter(Boolean)
+          .map(String))];
+        const teacherNameResults = await Promise.all(
+          classIds.map((classId) =>
+            client.rpc("student_timetable_teacher_names", { p_class_id: classId }),
+          ),
+        );
+        for (const result of teacherNameResults) {
+          if (result.error) {
+            console.warn("Could not load assigned teacher names for attendance:", result.error);
+            continue;
+          }
+          for (const teacher of result.data || []) {
+            if (teacher?.teacher_id && teacher.full_name) {
+              teacherNameMap.set(String(teacher.teacher_id), teacher.full_name);
+            }
+          }
+        }
+        records = records.map((record) => ({
+          ...record,
+          attendance: {
+            ...record.attendance,
+            teacher_name: teacherNameMap.get(String(record.attendance?.teacher_id)) || null,
+          },
+        }));
+      }
+      attendanceYearCache.set(cacheKey, records);
+    }
+
+    if (requestId !== attendanceYearRequestId) return;
+    cachedAttendanceYearId = cacheKey;
+    allAttendanceRecords = records;
+    populateDropdownFilters(allAttendanceRecords);
+    populateAcademicYearFilter();
+    const yearFilter = document.getElementById("academicYearFilter");
+    if (yearFilter) yearFilter.value = cacheKey;
+    applyFiltersAndRender();
+
+    if (options.persist) {
+      await window.studentPageCache?.write(MY_ATTENDANCE_CACHE_PAGE, attendanceLoadContext.userId, {
+        records: allAttendanceRecords,
+        academicYearId: cacheKey,
+        filterScope: "selected_year",
+      });
+    }
+  } catch (error) {
+    if (requestId !== attendanceYearRequestId) return;
+    console.error("Error loading attendance year:", error);
+    showToast(
+      window.getSupabaseErrorMessage?.(error, "Could not load attendance for this academic year."),
+      "error",
+    );
+  }
 }
 
 function isAttendanceEntityActive(entity, { checkArchived = false } = {}) {
@@ -350,14 +439,11 @@ function fillAttendanceFilter(select, placeholder, values, optionsConfig = {}) {
 
 function populateDropdownFilters(records) {
   const subjectFilter = document.getElementById("subjectFilter");
-  const yearFilter = document.getElementById("academicYearFilter");
   const termFilter = document.getElementById("termFilter");
   const classFilter = document.getElementById("classFilter");
   const periodFilter = document.getElementById("periodFilter");
 
   const subjects = new Map();
-  const years = new Map();
-  const activeYearIds = new Set();
   const classes = new Map();
   const currentStudentClassIds = new Set();
   const fallbackActiveClassIds = new Set();
@@ -367,13 +453,6 @@ function populateDropdownFilters(records) {
     const attendance = record.attendance;
     if (attendance.subject_id) {
       subjects.set(String(attendance.subject_id), attendance.subjects?.name || "Subject");
-    }
-    if (attendance.academic_year_id) {
-      const yearId = String(attendance.academic_year_id);
-      years.set(yearId, attendance.academic_years?.year_label || "Academic year");
-      if (isAttendanceEntityActive(attendance.academic_years)) {
-        activeYearIds.add(yearId);
-      }
     }
     if (attendance.class_id) {
       const classId = String(attendance.class_id);
@@ -391,10 +470,6 @@ function populateDropdownFilters(records) {
   });
 
   fillAttendanceFilter(subjectFilter, "All Subjects", subjects, { includeAllOption: true });
-  fillAttendanceFilter(yearFilter, "Academic Year", years, {
-    includeAllOption: false,
-    activeIds: activeYearIds,
-  });
   const activeClassIds = currentStudentClassIds.size
     ? currentStudentClassIds
     : fallbackActiveClassIds;

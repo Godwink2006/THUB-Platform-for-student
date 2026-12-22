@@ -268,7 +268,7 @@ async function loadStudentClassSchedule(classId, schoolId) {
     supabaseClient.rpc("student_timetable_teacher_names", {
       p_class_id: classId,
     }),
-    ttQuery.order("created_at", { ascending: false }),
+    ttQuery.order("created_at", { ascending: false }).limit(1),
   ]);
 
   if (classError) throw classError;
