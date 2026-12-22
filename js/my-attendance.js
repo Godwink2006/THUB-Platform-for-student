@@ -6,6 +6,8 @@ let attendanceYearRequestId = 0;
 let cachedAttendanceYearId = "";
 const MY_ATTENDANCE_CACHE_PAGE = "my-attendance";
 let attendanceLoading = false;
+let attendanceCacheRestored = false;
+let attendanceCachedUserId = "";
 
 function getOneRelation(value) {
   return Array.isArray(value) ? value[0] ?? null : value ?? null;
@@ -41,7 +43,11 @@ document.addEventListener("DOMContentLoaded", async () => {
           event.target.dataset.userSelected = "true";
         }
         if (id === "academicYearFilter") {
-          void loadAttendanceYear(event.target?.value || "", { persist: true });
+          if (attendanceLoadContext) {
+            void loadAttendanceYear(event.target?.value || "", { persist: true });
+          } else {
+            void loadStudentAttendanceData({ academicYearId: event.target?.value || "" });
+          }
         } else {
           applyFiltersAndRender();
         }
@@ -75,6 +81,8 @@ function restoreCachedAttendance() {
     !cachedAttendanceMatchesSession(cached.userId)
   ) return false;
 
+  attendanceCacheRestored = true;
+  attendanceCachedUserId = cached.userId;
   const cachedRecords = cached.data.records;
   cachedAttendanceYearId = String(
     cached.data.academicYearId ||
@@ -82,9 +90,18 @@ function restoreCachedAttendance() {
     cachedRecords[0]?.attendance?.academic_year_id ||
     "",
   );
+  attendanceAcademicYears = Array.isArray(cached.data.academicYears)
+    ? cached.data.academicYears
+    : [...new Map(cachedRecords
+        .map((record) => getOneRelation(record.attendance?.academic_years))
+        .filter((year) => year?.id)
+        .map((year) => [String(year.id), year])).values()];
   allAttendanceRecords = cached.data.filterScope === "active_defaults" && cachedAttendanceYearId
     ? cachedRecords.filter((record) => String(record.attendance?.academic_year_id) === cachedAttendanceYearId)
     : cachedRecords;
+  populateAcademicYearFilter();
+  const yearFilter = document.getElementById("academicYearFilter");
+  if (yearFilter && cachedAttendanceYearId) yearFilter.value = cachedAttendanceYearId;
   populateDropdownFilters(allAttendanceRecords);
   applyFiltersAndRender();
   return true;
@@ -112,6 +129,18 @@ async function loadStudentAttendanceData(options = {}) {
       window.location.href = "login.html";
       return;
     }
+    const yearFilterBeforeLoad = document.getElementById("academicYearFilter");
+    const requestedCachedYear = String(
+      options.academicYearId ||
+      (yearFilterBeforeLoad?.dataset.userSelected === "true" ? yearFilterBeforeLoad.value : cachedAttendanceYearId) ||
+      "",
+    );
+    const cacheMatchesRequestedYear =
+      attendanceCacheRestored &&
+      attendanceCachedUserId === user.id &&
+      requestedCachedYear === cachedAttendanceYearId;
+    if (!refresh && cacheMatchesRequestedYear) return;
+
     if (refresh) {
       window.studentTransferHistoryIndex = null;
       attendanceYearCache.clear();
@@ -120,14 +149,14 @@ async function loadStudentAttendanceData(options = {}) {
     await prepareStudentAttendanceData(user.id, authCtx?.profile?.school_id, client);
     populateAcademicYearFilter();
     const yearFilter = document.getElementById("academicYearFilter");
-    const requestedYear = yearFilter?.dataset.userSelected === "true"
+    const requestedYear = options.academicYearId || (yearFilter?.dataset.userSelected === "true"
       ? yearFilter.value
-      : cachedAttendanceYearId;
+      : cachedAttendanceYearId);
     const selectedYear = attendanceAcademicYears.some((year) => String(year.id) === String(requestedYear))
       ? String(requestedYear)
       : String(attendanceAcademicYears.find((year) => isAttendanceEntityActive(year))?.id || attendanceAcademicYears[0]?.id || "");
     if (yearFilter && selectedYear) yearFilter.value = selectedYear;
-    await loadAttendanceYear(selectedYear, { persist: true });
+    await loadAttendanceYear(selectedYear, { persist: true, background: refresh });
   } catch (error) {
     console.error("Error loading student attendance:", error);
     if (!allAttendanceRecords.length && tableBody) {
@@ -218,7 +247,7 @@ async function loadAttendanceYear(yearId, options = {}) {
   const requestId = ++attendanceYearRequestId;
   const cacheKey = String(yearId);
   const tableBody = document.getElementById("attendanceHistoryTable");
-  if (!attendanceYearCache.has(cacheKey) && tableBody) {
+  if (!options.background && !attendanceYearCache.has(cacheKey) && tableBody) {
     tableBody.innerHTML = '<tr><td colspan="5" class="attendance-empty-state">Loading attendance for this academic year...</td></tr>';
   }
 
@@ -341,8 +370,11 @@ async function loadAttendanceYear(yearId, options = {}) {
       await window.studentPageCache?.write(MY_ATTENDANCE_CACHE_PAGE, attendanceLoadContext.userId, {
         records: allAttendanceRecords,
         academicYearId: cacheKey,
-        filterScope: "selected_year",
+        academicYears: attendanceAcademicYears,
+        filterScope: "active_defaults",
       });
+      attendanceCacheRestored = true;
+      attendanceCachedUserId = attendanceLoadContext.userId;
     }
   } catch (error) {
     if (requestId !== attendanceYearRequestId) return;
