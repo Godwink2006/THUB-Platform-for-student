@@ -14,7 +14,7 @@ function renderDashboardProfile(profile = {}) {
   const studentName = profile.fullName || "Student";
   const nameElement = document.getElementById("dashboardStudentName");
   const photoElement = document.getElementById("dashboardStudentPhoto");
-  if (nameElement) nameElement.textContent = `Merry Christmas, ${studentName}!`;
+  if (nameElement) nameElement.textContent = studentName;
   if (photoElement) {
     photoElement.src = profile.photoUrl || DEFAULT_STUDENT_AVATAR;
     photoElement.alt = `${studentName}'s profile photo`;
@@ -437,7 +437,7 @@ function renderStudentAnnouncements(container, studentAnnouncements, schoolLinke
     const message = escapeStudentHtml(item.message || "");
     const expiry = item.expiry_date ? `Expires ${escapeStudentHtml(item.expiry_date)}` : "No expiry date";
     return `<article class="announcement-item dashboard-announcement">
-      <div class="dashboard-card-header"><h4><span class="dashboard-announcement__icon" aria-hidden="true"><i class="fa-solid fa-snowflake"></i></span>${title}</h4><span class="announcement-status announcement-status--${statusTone}">${status}</span></div>
+      <div class="dashboard-card-header"><h4>${title}</h4><span class="announcement-status announcement-status--${statusTone}">${status}</span></div>
       <p style="white-space: pre-wrap">${message}</p>
       <small>${expiry}</small>
     </article>`;

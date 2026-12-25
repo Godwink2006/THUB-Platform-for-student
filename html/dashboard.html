@@ -19,45 +19,32 @@
   <body>
     <div class="dashboard-container">
       <main class="dashboard-main-content">
-        <section class="holiday-welcome" aria-labelledby="dashboardStudentName">
-          <div class="holiday-welcome__copy">
-            <span class="holiday-welcome__eyebrow"><i class="fa-solid fa-snowflake" aria-hidden="true"></i> T-HUB student portal · Holiday edition</span>
-            <h1 class="dashboard-profile-name" id="dashboardStudentName">Merry Christmas, Student!</h1>
-            <p>Your school updates, all wrapped up in one place.</p>
-          </div>
-          <div class="holiday-welcome__actions">
-            <img
-              class="dashboard-profile-photo"
-              id="dashboardStudentPhoto"
-              src="/icons/student-avatar-default.svg"
-              alt="Student profile"
-              onerror="this.onerror=null;this.src='/icons/student-avatar-default.svg'"
-            />
-            <button id="refreshDashboard" class="dashboard-refresh-button" type="button" aria-label="Refresh dashboard information">
-              <i class="fa-solid fa-rotate" aria-hidden="true"></i><span></span>
-            </button>
-          </div>
-          <span class="holiday-welcome__decor holiday-welcome__decor--star" aria-hidden="true">✦</span>
-          <span class="holiday-welcome__decor holiday-welcome__decor--snow" aria-hidden="true">❄</span>
-          <span class="holiday-welcome__decor holiday-welcome__decor--tree" aria-hidden="true">🎄</span>
-          <span class="holiday-welcome__decor holiday-welcome__decor--gift" aria-hidden="true">🎁</span>
-        </section>
+        <header class="dashboard-profile-header">
+          <img
+            class="dashboard-profile-photo"
+            id="dashboardStudentPhoto"
+            src="/icons/student-avatar-default.svg"
+            alt="Student profile"
+            onerror="this.onerror=null;this.src='/icons/student-avatar-default.svg'"
+          />
+          <h1 class="dashboard-profile-name" id="dashboardStudentName">Student</h1>
+          <button id="refreshDashboard" class="dashboard-refresh-button" type="button" aria-label="Refresh dashboard information">
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+          </button>
+        </header>
 
         <section class="student-attendance-card" aria-labelledby="studentAttendanceHeading">
           <div class="student-attendance-icon" aria-hidden="true"><i class="fa-solid fa-calendar-check"></i></div>
           <div class="student-attendance-copy">
-            <span class="student-attendance-seasonal"><i class="fa-solid fa-snowflake" aria-hidden="true"></i> Your school year</span>
             <h2 id="studentAttendanceHeading">Attendance</h2>
             <p id="studentAttendanceDetail" aria-live="polite">Loading your attendance...</p>
           </div>
           <strong class="student-attendance-rate" id="studentAttendanceRate" aria-label="Attendance rate">—</strong>
-          <span class="student-attendance-decor" aria-hidden="true">🎄 ✦</span>
         </section>
 
         <section class="announcement-cards" aria-labelledby="announcementsHeading">
           <div class="card-header">
             <h3 id="announcementsHeading"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> School Announcements</h3>
-            <span class="announcement-holiday-icon" aria-hidden="true">🎁</span>
           </div>
           <div class="announcement-preview" id="announcementPreviewContainer" aria-live="polite">
             <div class="announcement-item"><p>Loading announcements...</p></div>
