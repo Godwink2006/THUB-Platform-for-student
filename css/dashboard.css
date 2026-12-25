@@ -513,6 +513,299 @@ body.app-dark .student-attendance-copy p {
   }
 }
 
+/* Christmas practice pass for the student landing page */
+body:has(.holiday-welcome) {
+  background: #f7f8f5;
+}
+
+.dashboard-main-content {
+  width: min(100%, 1080px);
+  margin: 0 auto;
+  padding: 28px 28px 112px;
+}
+
+.holiday-welcome {
+  position: relative;
+  display: flex;
+  min-height: 228px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  overflow: hidden;
+  margin: 0 0 30px;
+  padding: 34px 40px;
+  border: 1px solid #d9e7dc;
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse at 4% 100%, rgba(157, 48, 55, 0.45), transparent 42%),
+    radial-gradient(ellipse at 92% 0%, rgba(217, 175, 95, 0.2), transparent 34%),
+    linear-gradient(115deg, #123f35 0%, #1c5946 60%, #28684c 100%);
+  color: #fff;
+  box-shadow: 0 16px 38px rgba(20, 68, 52, 0.13);
+}
+
+.holiday-welcome::before {
+  position: absolute;
+  top: 0;
+  right: 24px;
+  left: 24px;
+  height: 12px;
+  background-image:
+    radial-gradient(circle at 6px 6px, #f1cc83 0 3px, transparent 4px),
+    radial-gradient(circle at 26px 6px, #d97572 0 3px, transparent 4px),
+    radial-gradient(circle at 46px 6px, #dce9d9 0 3px, transparent 4px);
+  background-position: 0 0, 0 0, 0 0;
+  background-size: 60px 12px;
+  content: "";
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.holiday-welcome::after {
+  position: absolute;
+  top: -130px;
+  right: 110px;
+  width: 300px;
+  height: 300px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  box-shadow: 0 0 0 30px rgba(255, 255, 255, 0.035), 0 0 0 60px rgba(255, 255, 255, 0.025);
+  content: "";
+  pointer-events: none;
+}
+
+.holiday-welcome__copy,
+.holiday-welcome__actions {
+  position: relative;
+  z-index: 1;
+}
+
+.holiday-welcome__copy {
+  max-width: 650px;
+}
+
+.holiday-welcome__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  color: #f3dfb3;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.holiday-welcome__eyebrow i {
+  color: #f0cf8a;
+}
+
+.holiday-welcome .dashboard-profile-name {
+  max-width: 620px;
+  margin: 0;
+  color: #fff;
+  font-size: clamp(26px, 3.3vw, 38px);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.18;
+}
+
+.holiday-welcome__copy > p {
+  margin: 12px 0 0;
+  color: #e0eee4;
+  font-size: 15px;
+}
+
+.holiday-welcome__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.holiday-welcome .dashboard-profile-photo {
+  width: 86px;
+  height: 86px;
+  border: 3px solid rgba(255, 255, 255, 0.82);
+  background: #f1f5ef;
+  box-shadow: 0 8px 22px rgba(7, 35, 26, 0.22);
+}
+
+.holiday-welcome .dashboard-refresh-button {
+  min-height: 36px;
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.holiday-welcome .dashboard-refresh-button:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.holiday-welcome__decor {
+  position: absolute;
+  z-index: 0;
+  color: rgba(255, 235, 190, 0.72);
+  pointer-events: none;
+}
+
+.holiday-welcome__decor--star {
+  top: 30px;
+  right: 32%;
+  font-size: 22px;
+}
+
+.holiday-welcome__decor--snow {
+  right: 24%;
+  bottom: 28px;
+  color: rgba(255, 255, 255, 0.54);
+  font-size: 27px;
+}
+
+.holiday-welcome__decor--tree {
+  right: 29%;
+  bottom: 23px;
+  font-size: 23px;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.18));
+}
+
+.holiday-welcome__decor--gift {
+  top: 35px;
+  right: 21%;
+  font-size: 21px;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.18));
+}
+
+.student-attendance-card {
+  min-height: 94px;
+  margin-bottom: 18px;
+  padding: 18px;
+  border-color: #dce7dc;
+  border-left: 4px solid #2b6a4d;
+  border-radius: 18px;
+  box-shadow: 0 4px 14px rgba(27, 54, 41, 0.035);
+}
+
+.student-attendance-icon {
+  border-radius: 14px;
+  background: #edf4ed;
+  color: #246247;
+}
+
+.student-attendance-rate {
+  color: #a54349;
+}
+
+.announcement-cards {
+  margin-bottom: 0;
+  padding: 22px;
+  border-color: #eadfce;
+  border-top: 3px solid #b94c50;
+  border-radius: 18px;
+  box-shadow: 0 4px 14px rgba(27, 54, 41, 0.035);
+}
+
+.announcement-cards .card-header h3 {
+  color: #183b32;
+  font-size: 18px;
+}
+
+.announcement-cards .card-header h3 i {
+  margin-right: 7px;
+  color: #ad474c;
+}
+
+.announcement-item {
+  border-color: #efe5d6;
+  background: #fffdf9;
+}
+
+.dashboard-announcement {
+  border-color: #eadfce;
+}
+
+.announcement-preview {
+  height: auto;
+  max-height: 420px;
+}
+
+@media screen and (max-width: 700px) {
+  .dashboard-main-content {
+    padding: 16px 16px 104px;
+  }
+
+  .holiday-welcome {
+    min-height: 194px;
+    gap: 12px;
+    margin-bottom: 24px;
+    padding: 24px 20px;
+    border-radius: 22px;
+  }
+
+  .holiday-welcome__eyebrow {
+    margin-bottom: 13px;
+    font-size: 10px;
+    letter-spacing: 0.055em;
+  }
+
+  .holiday-welcome .dashboard-profile-name {
+    max-width: 390px;
+    font-size: clamp(25px, 7vw, 32px);
+  }
+
+  .holiday-welcome__copy > p {
+    max-width: 260px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .holiday-welcome__actions {
+    gap: 9px;
+  }
+
+  .holiday-welcome .dashboard-profile-photo {
+    width: 66px;
+    height: 66px;
+  }
+
+  .holiday-welcome .dashboard-refresh-button {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+
+  .holiday-welcome__decor--star {
+    top: 17px;
+    right: 28%;
+  }
+
+  .holiday-welcome__decor--snow {
+    right: 22%;
+    bottom: 18px;
+  }
+
+  .holiday-welcome__decor--tree {
+    right: 29%;
+    bottom: 13px;
+    font-size: 19px;
+  }
+
+  .holiday-welcome__decor--gift {
+    top: 30px;
+    right: 18%;
+    font-size: 17px;
+  }
+
+  .student-attendance-card {
+    gap: 12px;
+    padding: 15px;
+  }
+
+  .announcement-cards {
+    padding: 18px 15px;
+  }
+}
+
 .dashboard-announcement .dashboard-card-header {
   display: flex;
   align-items: flex-start;
@@ -821,4 +1114,34 @@ body.app-dark .cancel-btn {
   font-size: 1rem;
   font-weight: 600;
   color: #334155;
+}
+
+/* Keep the seasonal dashboard palette after the legacy dark-mode rules above. */
+body.app-dark:has(.holiday-welcome) {
+  background: #101714 !important;
+}
+
+body.app-dark .holiday-welcome .dashboard-refresh-button {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+body.app-dark .announcement-cards .card-header h3 {
+  color: #edf5ee;
+}
+
+body.app-dark .student-attendance-card,
+body.app-dark .announcement-cards {
+  border-color: #293a31;
+  background: #18221c;
+}
+
+body.app-dark .student-attendance-icon {
+  background: #23392d;
+  color: #a6d2b3;
+}
+
+body.app-dark .student-attendance-rate {
+  color: #a6d2b3;
 }

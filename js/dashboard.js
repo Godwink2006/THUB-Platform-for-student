@@ -14,7 +14,7 @@ function renderDashboardProfile(profile = {}) {
   const studentName = profile.fullName || "Student";
   const nameElement = document.getElementById("dashboardStudentName");
   const photoElement = document.getElementById("dashboardStudentPhoto");
-  if (nameElement) nameElement.textContent = studentName;
+  if (nameElement) nameElement.textContent = `Merry Christmas, ${studentName}!`;
   if (photoElement) {
     photoElement.src = profile.photoUrl || DEFAULT_STUDENT_AVATAR;
     photoElement.alt = `${studentName}'s profile photo`;
