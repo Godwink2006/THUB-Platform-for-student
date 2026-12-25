@@ -1145,3 +1145,417 @@ body.app-dark .student-attendance-icon {
 body.app-dark .student-attendance-rate {
   color: #a6d2b3;
 }
+
+/* Seasonal finish for every card and announcement state on the dashboard. */
+.student-attendance-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #d9e6d9;
+  border-left: 5px solid #26704c;
+  background:
+    radial-gradient(circle at calc(100% - 28px) 22px, rgba(189, 77, 79, 0.1) 0 7px, transparent 8px),
+    linear-gradient(115deg, #f3f8f1, #fffdf8 72%);
+  box-shadow: 0 8px 22px rgba(31, 73, 49, 0.07);
+}
+
+.student-attendance-icon {
+  background: #e0efe2;
+  color: #26704c;
+}
+
+.student-attendance-copy h2 {
+  color: #1b4b37;
+}
+
+.student-attendance-rate {
+  color: #ae4449;
+}
+
+.announcement-cards {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #e9dfce;
+  border-top: 0;
+  background: #fffefa;
+  box-shadow: 0 8px 22px rgba(85, 54, 37, 0.06);
+}
+
+.announcement-cards::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 6px;
+  background: repeating-linear-gradient(120deg, #a93e45 0 14px, #fffdf7 14px 21px, #27714c 21px 35px, #fffdf7 35px 42px);
+  content: "";
+}
+
+.announcement-cards .card-header {
+  margin-top: 5px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid #eee6d8;
+}
+
+.announcement-cards .card-header h3 {
+  color: #214b38;
+}
+
+.announcement-cards .card-header h3 i {
+  color: #b0444b;
+}
+
+.announcement-preview {
+  gap: 11px;
+  padding: 2px;
+}
+
+.announcement-item {
+  border: 1px solid #e9e2d4;
+  border-left: 4px solid #28704d;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #f6f9f3, #fffefa 74%);
+  box-shadow: 0 3px 10px rgba(44, 65, 48, 0.035);
+}
+
+.announcement-item h4 {
+  color: #214b38;
+}
+
+.announcement-item p {
+  color: #526358;
+}
+
+.dashboard-announcement .announcement-status {
+  border: 1px solid transparent;
+  border-radius: 20px;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+}
+
+.dashboard-announcement .announcement-status--red {
+  border-color: #edc7c7;
+  background: #f8e3e1;
+  color: #922f37;
+}
+
+.dashboard-announcement .announcement-status--yellow {
+  border-color: #ead9ad;
+  background: #fbf1d9;
+  color: #7b5a20;
+}
+
+.dashboard-announcement .announcement-status--blue {
+  border-color: #c8ddcf;
+  background: #e4f0e5;
+  color: #286243;
+}
+
+.dashboard-announcement-footer,
+.dashboard-announcement small {
+  color: #8b765a;
+}
+
+.announcement-item.empty-state,
+.dashboard-announcements-loading,
+.dashboard-announcement-empty,
+.dashboard-inline-error {
+  border: 1px dashed #d9c9ab;
+  border-radius: 14px;
+  background: #fffaf0;
+  color: #695b45;
+}
+
+.dashboard-announcement-empty .fa-bullhorn {
+  color: #b34b50;
+}
+
+.dashboard-announcement-empty h4 {
+  color: #214b38;
+}
+
+body.app-dark .student-attendance-card {
+  border-color: #355543;
+  border-left-color: #73b489;
+  background: linear-gradient(115deg, #1b3024, #20271f 74%);
+}
+
+body.app-dark .student-attendance-icon {
+  background: #294635;
+  color: #a6d2b3;
+}
+
+body.app-dark .student-attendance-copy h2,
+body.app-dark .announcement-cards .card-header h3,
+body.app-dark .announcement-item h4,
+body.app-dark .dashboard-announcement-empty h4 {
+  color: #e4f1e5;
+}
+
+body.app-dark .student-attendance-rate {
+  color: #eea0a0;
+}
+
+body.app-dark .announcement-cards {
+  border-color: #493c31;
+  background: #1d211d;
+}
+
+body.app-dark .announcement-cards .card-header {
+  border-bottom-color: #3d4038;
+}
+
+body.app-dark .announcement-item {
+  border-color: #3c483d;
+  border-left-color: #72ad82;
+  background: linear-gradient(110deg, #202d23, #22231e 74%);
+}
+
+body.app-dark .announcement-item p {
+  color: #c7d4c8;
+}
+
+body.app-dark .announcement-item.empty-state,
+body.app-dark .dashboard-announcements-loading,
+body.app-dark .dashboard-announcement-empty,
+body.app-dark .dashboard-inline-error {
+  border-color: #5b4d37;
+  background: #29251d;
+  color: #e2d4b9;
+}
+
+/* Match the dashboard cards to the evergreen holiday welcome. */
+.student-attendance-card {
+  min-height: 116px;
+  border: 1px solid rgba(241, 222, 181, 0.38);
+  border-left: 5px solid #d4ae68;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 92% 10%, rgba(212, 174, 104, 0.22), transparent 25%),
+    radial-gradient(circle at 4% 100%, rgba(157, 48, 55, 0.43), transparent 42%),
+    linear-gradient(115deg, #123f35 0%, #1c5946 60%, #28684c 100%);
+  box-shadow: 0 12px 28px rgba(20, 68, 52, 0.14);
+}
+
+.student-attendance-icon {
+  position: relative;
+  z-index: 1;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.13);
+  color: #f4d796;
+}
+
+.student-attendance-seasonal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+  color: #f1d9a4;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.student-attendance-seasonal i {
+  color: #fff4d5;
+}
+
+.student-attendance-copy h2 {
+  color: #fff;
+}
+
+.student-attendance-copy p {
+  color: #e2eee4;
+}
+
+.student-attendance-rate {
+  position: relative;
+  z-index: 1;
+  color: #ffe3a6;
+}
+
+.student-attendance-decor {
+  position: absolute;
+  right: 24px;
+  bottom: 11px;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 16px;
+  pointer-events: none;
+}
+
+.announcement-cards {
+  border: 1px solid rgba(241, 222, 181, 0.38);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 96% 0%, rgba(212, 174, 104, 0.18), transparent 22%),
+    radial-gradient(circle at 0% 100%, rgba(157, 48, 55, 0.28), transparent 38%),
+    linear-gradient(115deg, #123f35 0%, #1c5946 60%, #28684c 100%);
+  box-shadow: 0 12px 28px rgba(20, 68, 52, 0.14);
+}
+
+.announcement-cards .card-header {
+  position: relative;
+  z-index: 1;
+  border-bottom-color: rgba(255, 255, 255, 0.18);
+}
+
+.announcement-cards .card-header h3 {
+  color: #fff;
+}
+
+.announcement-cards .card-header h3 i {
+  color: #f2d38f;
+}
+
+.announcement-holiday-icon {
+  font-size: 23px;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.2));
+}
+
+.announcement-cards::before {
+  height: 5px;
+  opacity: 0.9;
+}
+
+.announcement-item {
+  border-color: rgba(240, 224, 193, 0.86);
+  border-left-color: #b94c50;
+  background: linear-gradient(110deg, #fffaf0, #fff 78%);
+}
+
+.announcement-item.dashboard-announcement {
+  overflow: hidden;
+  border: 1px solid rgba(241, 222, 181, 0.42);
+  border-left: 4px solid #d4ae68;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 96% 0%, rgba(212, 174, 104, 0.2), transparent 27%),
+    radial-gradient(circle at 0% 100%, rgba(157, 48, 55, 0.35), transparent 42%),
+    linear-gradient(115deg, #123f35 0%, #1c5946 60%, #28684c 100%);
+  box-shadow: 0 8px 20px rgba(13, 54, 39, 0.16);
+}
+
+.dashboard-announcement .dashboard-card-header h4 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #fff;
+}
+
+.dashboard-announcement__icon {
+  display: inline-grid;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.14);
+  color: #f2d38f;
+  font-size: 12px;
+}
+
+.dashboard-announcement .dashboard-card-header {
+  align-items: center;
+}
+
+.dashboard-announcement p {
+  color: #e8f1e8;
+}
+
+.dashboard-announcement small {
+  color: #f1d9a4;
+}
+
+body.app-dark .student-attendance-card {
+  border-color: rgba(241, 222, 181, 0.22);
+  border-left-color: #d4ae68;
+  background:
+    radial-gradient(circle at 92% 10%, rgba(212, 174, 104, 0.2), transparent 25%),
+    radial-gradient(circle at 4% 100%, rgba(157, 48, 55, 0.4), transparent 42%),
+    linear-gradient(115deg, #123f35 0%, #1c5946 60%, #28684c 100%);
+}
+
+body.app-dark .student-attendance-copy h2,
+body.app-dark .student-attendance-copy p,
+body.app-dark .announcement-cards .card-header h3 {
+  color: #fff;
+}
+
+body.app-dark .student-attendance-seasonal {
+  color: #f1d9a4;
+}
+
+body.app-dark .student-attendance-rate {
+  color: #ffe3a6;
+}
+
+body.app-dark .announcement-cards {
+  border-color: rgba(241, 222, 181, 0.22);
+  background:
+    radial-gradient(circle at 96% 0%, rgba(212, 174, 104, 0.16), transparent 22%),
+    radial-gradient(circle at 0% 100%, rgba(157, 48, 55, 0.3), transparent 38%),
+    linear-gradient(115deg, #123f35 0%, #1c5946 60%, #28684c 100%);
+}
+
+body.app-dark .announcement-item.dashboard-announcement {
+  border-color: rgba(241, 222, 181, 0.32);
+  border-left-color: #d4ae68;
+  background:
+    radial-gradient(circle at 96% 0%, rgba(212, 174, 104, 0.18), transparent 27%),
+    radial-gradient(circle at 0% 100%, rgba(157, 48, 55, 0.32), transparent 42%),
+    linear-gradient(115deg, #123f35 0%, #1c5946 60%, #28684c 100%);
+}
+
+body.app-dark .dashboard-announcement .dashboard-card-header h4 {
+  color: #fff;
+}
+
+body.app-dark .dashboard-announcement p {
+  color: #e8f1e8;
+}
+
+body.app-dark .dashboard-announcement small {
+  color: #f1d9a4;
+}
+
+body.app-dark .dashboard-announcement__icon {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.14);
+  color: #f2d38f;
+}
+
+/* Keep long announcements inside a scrollable list instead of clipping a card. */
+.announcement-preview {
+  height: min(420px, 58vh);
+  min-height: 180px;
+  max-height: 420px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-gutter: stable;
+  scrollbar-color: #c9ab70 rgba(255, 255, 255, 0.12);
+  scrollbar-width: thin;
+}
+
+.announcement-item.dashboard-announcement {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.announcement-preview::-webkit-scrollbar {
+  width: 7px;
+}
+
+.announcement-preview::-webkit-scrollbar-track {
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.announcement-preview::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: #c9ab70;
+}

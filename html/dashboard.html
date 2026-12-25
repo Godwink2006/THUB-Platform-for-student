@@ -34,7 +34,7 @@
               onerror="this.onerror=null;this.src='/icons/student-avatar-default.svg'"
             />
             <button id="refreshDashboard" class="dashboard-refresh-button" type="button" aria-label="Refresh dashboard information">
-              <i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span>
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i><span></span>
             </button>
           </div>
           <span class="holiday-welcome__decor holiday-welcome__decor--star" aria-hidden="true">✦</span>
@@ -46,15 +46,18 @@
         <section class="student-attendance-card" aria-labelledby="studentAttendanceHeading">
           <div class="student-attendance-icon" aria-hidden="true"><i class="fa-solid fa-calendar-check"></i></div>
           <div class="student-attendance-copy">
+            <span class="student-attendance-seasonal"><i class="fa-solid fa-snowflake" aria-hidden="true"></i> Your school year</span>
             <h2 id="studentAttendanceHeading">Attendance</h2>
             <p id="studentAttendanceDetail" aria-live="polite">Loading your attendance...</p>
           </div>
           <strong class="student-attendance-rate" id="studentAttendanceRate" aria-label="Attendance rate">—</strong>
+          <span class="student-attendance-decor" aria-hidden="true">🎄 ✦</span>
         </section>
 
         <section class="announcement-cards" aria-labelledby="announcementsHeading">
           <div class="card-header">
             <h3 id="announcementsHeading"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> School Announcements</h3>
+            <span class="announcement-holiday-icon" aria-hidden="true">🎁</span>
           </div>
           <div class="announcement-preview" id="announcementPreviewContainer" aria-live="polite">
             <div class="announcement-item"><p>Loading announcements...</p></div>
