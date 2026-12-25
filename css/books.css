@@ -314,26 +314,37 @@ body {
 
 .student-modal-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
+  inset: 0;
   width: 100%;
   height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(1px);
+  backdrop-filter: blur(3px);
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 1000;
+  z-index: 1200;
   padding: 1rem;
+  overflow-y: auto;
+}
+
+.student-modal-overlay[hidden] {
+  display: none;
 }
 
 .student-modal-card {
+  min-height: 0;
   background: #ffffff;
-  width: 100%;
-  max-width: 550px;
+  width: min(100%, 560px);
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.28);
   animation: modalFadeIn 0.2s ease-out;
 }
 
@@ -349,6 +360,7 @@ body {
 }
 
 .student-modal-header {
+  flex: 0 0 auto;
   padding: 1.25rem 1.5rem;
   display: flex;
   justify-content: space-between;
@@ -375,12 +387,25 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 20px;
+}
+
+.student-modal-close-btn:focus-visible,
+.student-modal-card:focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 3px;
 }
 
 .student-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 1.5rem;
-  max-height: 70vh;
+  max-height: none;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .book-history-book {
@@ -474,10 +499,17 @@ body {
   }
 
   .student-modal-card {
-    height: 100%;
-    max-height: 650px;
-    max-width: 95%;
     width: 100%;
+    max-height: calc(100vh - 1.5rem);
+    max-height: calc(100dvh - 1.5rem);
+  }
+
+  .student-modal-header {
+    padding: 1rem 1.1rem;
+  }
+
+  .student-modal-body {
+    padding: 1rem;
   }
 }
 
@@ -554,4 +586,280 @@ body.app-dark .books-page-notice[data-type="graduated"] {
   border-color: #854d0e;
   background: #422006;
   color: #fde68a;
+}
+
+/* Borrowing history modal polish */
+.student-modal-card {
+  max-height: min(88vh, 760px);
+  max-height: min(88dvh, 760px);
+  border-color: #e5e7eb;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 28px 80px rgba(15, 23, 42, 0.3);
+}
+
+.student-modal-header {
+  gap: 16px;
+  padding: 18px 22px;
+  border-bottom-color: #e5e7eb;
+  background: #fff;
+}
+
+.student-modal-header h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.08rem;
+  letter-spacing: -0.02em;
+}
+
+.student-modal-header h3 i {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 20px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 15px;
+}
+
+.student-modal-close-btn {
+  flex: 0 0 42px;
+  border: 1px solid #e2e8f0;
+  background: #1f2937;
+  color: #f9fafb;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.student-modal-close-btn:hover {
+  border-color: #475569;
+  background: #334155;
+  color: #fff;
+}
+
+.student-modal-body {
+  padding: 20px 22px 22px;
+  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-width: thin;
+}
+
+.book-history-book {
+  margin: 0 0 14px;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 20px;
+  background: #f8fafc;
+}
+
+.book-history-book h4,
+.book-history-section-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #172033;
+  line-height: 1.4;
+}
+
+.book-history-book h4 i,
+.book-history-section-title i {
+  color: #64748b;
+  font-size: 14px;
+}
+
+.book-history-book p {
+  color: #526174;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.book-history-borrower {
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 13px 15px;
+  border: 1px solid #e5e7eb;
+  border-radius: 20px;
+  background: #f8fafc;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+
+.book-history-borrower .app-person-avatar {
+  width: 50px;
+  height: 50px;
+  flex-basis: 50px;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+}
+
+.book-history-borrower .app-person-meta {
+  gap: 3px;
+}
+
+.book-history-borrower .app-person-meta strong {
+  color: #172033;
+  font-size: 0.95rem;
+}
+
+.book-history-borrower .app-person-meta small {
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+.book-history-section-title {
+  margin: 18px 0 12px;
+  font-size: 1rem;
+}
+
+.book-history-entry {
+  margin-bottom: 10px;
+  padding: 14px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 20px;
+  background: #f8fafc;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.035);
+}
+
+.book-history-entry p {
+  color: #526174;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.book-history-entry p strong {
+  color: #263449;
+}
+
+.status-borrowed,
+.status-returned {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 20px;
+  padding: 4px 9px;
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.status-borrowed {
+  background: #d97706;
+  color: #fff;
+}
+
+.status-returned {
+  background: #16a34a;
+  color: #fff;
+}
+
+.student-modal-body .empty-state-card {
+  max-width: none;
+  margin: 12px 0 0;
+  padding: 20px 16px;
+  border: 1px dashed #d1d5db;
+  border-radius: 20px;
+  background: #f8fafc;
+}
+
+.student-modal-body .empty-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  margin: 0 auto 10px;
+  border-radius: 20px;
+  background: #e5e7eb;
+  color: #64748b;
+  font-size: 20px;
+}
+
+.student-modal-body .empty-state-card p {
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+body.app-dark .student-modal-card {
+  border-color: #3f3f46;
+  background: #222;
+}
+
+body.app-dark .student-modal-header {
+  border-bottom-color: #3f3f46;
+  background: #222;
+}
+
+body.app-dark .student-modal-header h3,
+body.app-dark .book-history-book h4,
+body.app-dark .book-history-section-title {
+  color: #f1f5f9;
+}
+
+body.app-dark .student-modal-header h3 i {
+  background: #333;
+  color: #d1d5db;
+}
+
+body.app-dark .student-modal-close-btn {
+  border-color: #52525b;
+  background: #27272a;
+  color: #f8fafc;
+}
+
+body.app-dark .student-modal-close-btn:hover {
+  border-color: #71717a;
+  background: #3f3f46;
+  color: #fff;
+}
+
+body.app-dark .book-history-book,
+body.app-dark .student-modal-body .empty-state-card {
+  border-color: #3f3f46;
+  background: #222;
+}
+
+body.app-dark .book-history-book p,
+body.app-dark .book-history-entry p {
+  color: #b8c4d3;
+}
+
+body.app-dark .book-history-borrower,
+body.app-dark .book-history-entry {
+  border-color: #3f3f46;
+  background: #222;
+}
+
+body.app-dark .book-history-borrower .app-person-meta strong,
+body.app-dark .book-history-entry p strong {
+  color: #f1f5f9;
+}
+
+body.app-dark .book-history-borrower .app-person-meta small,
+body.app-dark .student-modal-body .empty-state-card p {
+  color: #a9b6c7;
+}
+
+body.app-dark .student-modal-body .empty-icon {
+  background: #333;
+  color: #d1d5db;
+}
+
+@media screen and (max-width: 768px) {
+  .student-modal-card {
+    max-height: min(88vh, 760px);
+    max-height: min(88dvh, 760px);
+    border-radius: 20px;
+  }
+
+  .student-modal-header {
+    padding: 14px 16px;
+  }
+
+  .student-modal-body {
+    padding: 14px 16px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-modal-card,
+  .student-modal-close-btn {
+    animation: none;
+    transition: none;
+  }
 }

@@ -537,6 +537,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   initializeBooksPage();
 });
 
+let activeStudentHistoryModalTrigger = null;
+
 async function openStudentBookHistoryModal(bookId) {
   if (!booksAccessVerified) {
     showToast("Checking your student access. Please try again in a moment.", "info");
@@ -554,8 +556,13 @@ async function openStudentBookHistoryModal(bookId) {
     return;
   }
 
-  studentModal.style.display = "flex";
+  if (studentModal.hidden) {
+    activeStudentHistoryModalTrigger = document.activeElement;
+  }
+  studentModal.hidden = false;
+  studentModal.setAttribute("aria-hidden", "false");
   if (typeof lockBodyScroll === "function") lockBodyScroll();
+  studentModal.querySelector(".student-modal-close-btn")?.focus();
 
   const historyContainer = document.getElementById("studentHistoryContent");
   if (historyContainer) {
@@ -605,7 +612,7 @@ async function openStudentBookHistoryModal(bookId) {
     const photoUrl = getSafeProfilePhotoUrl(profile.photo_url);
     const bookDetails = `
       <section class="book-history-book">
-        <h4>${escapeHtml(book.title || "Book details")}</h4>
+        <h4><i class="fa-solid fa-book" aria-hidden="true"></i>${escapeHtml(book.title || "Book details")}</h4>
         ${book?.book_code ? `<p><strong>Book ID:</strong> ${escapeHtml(book.book_code)}</p>` : ""}
         <p><strong>Description:</strong> ${escapeHtml(book.description || "No description available.")}</p>
       </section>
@@ -617,7 +624,7 @@ async function openStudentBookHistoryModal(bookId) {
           ${borrowerIdentity ? `<small>${escapeHtml(borrowerIdentity.label)}: ${escapeHtml(borrowerIdentity.value)}</small>` : ""}
         </span>
       </section>
-      <h4 class="book-history-section-title">Borrowing History</h4>
+      <h4 class="book-history-section-title"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Borrowing History</h4>
     `;
 
     if (!history || history.length === 0) {
@@ -703,12 +710,50 @@ function escapeHtml(str) {
 function closeStudentHistoryModal() {
   const studentModal = document.getElementById("studentHistoryModal");
   if (studentModal) {
-    studentModal.style.display = "none";
+    studentModal.hidden = true;
+    studentModal.setAttribute("aria-hidden", "true");
   }
   if (typeof unLockBodyScroll === "function") {
     unLockBodyScroll();
   }
+  if (activeStudentHistoryModalTrigger?.isConnected) {
+    activeStudentHistoryModalTrigger.focus();
+  }
+  activeStudentHistoryModalTrigger = null;
 }
+
+document.addEventListener("keydown", (event) => {
+  const studentModal = document.getElementById("studentHistoryModal");
+  if (!studentModal || studentModal.hidden) return;
+
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeStudentHistoryModal();
+    return;
+  }
+
+  if (event.key !== "Tab") return;
+  const focusableElements = Array.from(
+    studentModal.querySelectorAll(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((element) => element.getClientRects().length > 0);
+  if (!focusableElements.length) {
+    event.preventDefault();
+    studentModal.querySelector(".student-modal-card")?.focus();
+    return;
+  }
+
+  const first = focusableElements[0];
+  const last = focusableElements[focusableElements.length - 1];
+  if (event.shiftKey && (document.activeElement === first || !studentModal.contains(document.activeElement))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
 
 window.addEventListener("click", (e) => {
   const studentModal = document.getElementById("studentHistoryModal");
