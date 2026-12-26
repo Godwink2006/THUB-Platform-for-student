@@ -10,6 +10,7 @@ function renderAcademicsLinks(container) {
   const links = [
     ["My Attendance", "my-attendance.html", "fa-calendar-check"],
     ["My Grades", "my-grades.html", "fa-chart-column"],
+    ["Report Cards & Grade Sheets", "my-report-cards.html", "fa-file-lines"],
     ["My Fees", "my-fees.html", "fa-wallet"],
     ["My Transfer History", "my-history.html", "fa-right-left"],
     ["My Timetable", "my-timetable.html", "fa-calendar-days"],

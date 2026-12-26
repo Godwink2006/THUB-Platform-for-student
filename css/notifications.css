@@ -532,3 +532,14 @@ body.app-dark .notifications-next-button:hover:not(:disabled) {
     font-size: 12px;
   }
 }
+.notification-report-link {
+  display: inline-block;
+  margin-top: 8px;
+  color: #2563eb;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+body.app-dark .notification-report-link {
+  color: #93c5fd;
+}

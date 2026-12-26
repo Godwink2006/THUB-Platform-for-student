@@ -474,6 +474,7 @@ function getActiveStudentNavSection(urlOrPath = window.location.pathname) {
       "my-attendance.html",
       "my-fees.html",
       "my-grades.html",
+      "my-report-cards.html",
       "my-history.html",
       "my-timetable.html",
     ].includes(currentPage)

@@ -199,6 +199,9 @@ document.addEventListener("DOMContentLoaded", async () => {
               <h4>${escapeHTML(item.title || "")}</h4>
               <p>${escapeHTML(item.message || "")}</p>
               <span class="notif-item-time">${new Date(item.created_at).toLocaleString()}</span>
+              ${["report_card", "grade_sheet"].includes(item.type)
+                ? `<a class="notification-report-link" data-notification-id="${escapeHTML(item.id)}" href="/html/my-report-cards.html?type=${item.type}">View ${item.type === "grade_sheet" ? "grade sheets" : "report cards"}</a>`
+                : ""}
             </div>
           </div>
           <div class="notification-item-actions">
@@ -210,6 +213,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         </div>
       `)
       .join("");
+
+    notificationList.querySelectorAll(".notification-report-link").forEach((link) => {
+      link.addEventListener("click", async (event) => {
+        const item = notificationsData.find((notification) => String(notification.id) === link.dataset.notificationId);
+        if (!item || item.is_read || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        const destination = link.href;
+        if (await markAsRead(item.id)) window.location.assign(destination);
+      });
+    });
 
     notificationList.querySelectorAll(".mark-read-single").forEach((button) => {
       button.addEventListener("click", async (event) => {
@@ -273,9 +286,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       await saveNotificationsCache();
       renderNotifications();
       void window.refreshStudentNotificationBadge?.();
+      return true;
     } catch (err) {
       console.error("Error updating notification:", err);
       if (typeof showToast === "function") showToast(window.getSupabaseErrorMessage?.(err, "Could not update notification."), "error");
+      return false;
     }
   }
 
