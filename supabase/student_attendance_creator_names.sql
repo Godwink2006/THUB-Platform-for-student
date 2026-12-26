@@ -22,14 +22,14 @@ as $$
       and public.check_school_access(student.school_id, 'premium'::text)
   ),
   attendance_authors as (
-    select distinct attendance_session.teacher_id as creator_id
+    select distinct coalesce(attendance_session.created_by, attendance_session.teacher_id) as creator_id
     from caller_student as caller
     join public.attendance_records as attendance_record
       on attendance_record.student_id = caller.student_id
     join public.attendance as attendance_session
       on attendance_session.id = attendance_record.attendance_id
      and attendance_session.school_id = caller.school_id
-    where attendance_session.teacher_id is not null
+    where coalesce(attendance_session.created_by, attendance_session.teacher_id) is not null
   )
   select author.creator_id, creator_profile.full_name,
     lower(btrim(creator_profile.role)) as author_role

@@ -4,7 +4,7 @@ let attendanceAcademicYears = [];
 let attendanceYearCache = new Map();
 let attendanceYearRequestId = 0;
 let cachedAttendanceYearId = "";
-const MY_ATTENDANCE_CACHE_PAGE = "my-attendance";
+const MY_ATTENDANCE_CACHE_PAGE = "my-attendance-v2";
 let attendanceLoading = false;
 let attendanceCacheRestored = false;
 let attendanceCachedUserId = "";
@@ -198,7 +198,7 @@ async function prepareStudentAttendanceData(userId, profileSchoolId, client) {
   } else {
     for (const creator of attendanceCreators || []) {
       if (creator?.creator_id && creator.full_name) {
-        teacherNameMap.set(String(creator.creator_id), creator.full_name);
+        teacherNameMap.set(String(creator.creator_id), creator);
       }
     }
   }
@@ -278,6 +278,7 @@ async function loadAttendanceYear(yearId, options = {}) {
             academic_year_id,
             class_id,
             teacher_id,
+            created_by,
             subject_id,
             assessment_id,
             periods ( id, name ),
@@ -313,7 +314,7 @@ async function loadAttendanceYear(yearId, options = {}) {
             ...record,
             attendance: {
               ...attendance,
-              teacher_name: teacherNameMap.get(String(attendance.teacher_id)) || null,
+              entered_by: teacherNameMap.get(getAttendanceAuthorId(attendance)) || null,
               classes: attendance.classes
                 ? {
                     ...attendance.classes,
@@ -325,35 +326,6 @@ async function loadAttendanceYear(yearId, options = {}) {
         })
         .filter(Boolean);
 
-      if (teacherNameLookupFailed && records.length) {
-        const classIds = [...new Set(records
-          .map((record) => record.attendance?.class_id)
-          .filter(Boolean)
-          .map(String))];
-        const teacherNameResults = await Promise.all(
-          classIds.map((classId) =>
-            client.rpc("student_timetable_teacher_names", { p_class_id: classId }),
-          ),
-        );
-        for (const result of teacherNameResults) {
-          if (result.error) {
-            console.warn("Could not load assigned teacher names for attendance:", result.error);
-            continue;
-          }
-          for (const teacher of result.data || []) {
-            if (teacher?.teacher_id && teacher.full_name) {
-              teacherNameMap.set(String(teacher.teacher_id), teacher.full_name);
-            }
-          }
-        }
-        records = records.map((record) => ({
-          ...record,
-          attendance: {
-            ...record.attendance,
-            teacher_name: teacherNameMap.get(String(record.attendance?.teacher_id)) || null,
-          },
-        }));
-      }
       attendanceYearCache.set(cacheKey, records);
     }
 
@@ -531,6 +503,15 @@ function populateDropdownFilters(records) {
   }
 }
 
+function getAttendanceAuthorId(attendance) {
+  const id = attendance?.created_by ?? attendance?.teacher_id;
+  return id == null ? "" : String(id);
+}
+
+function renderAttendanceAuthor(profile) {
+  return escapeHTML(profile?.full_name || "Unknown");
+}
+
 function renderAttendanceHistory(records) {
   const tbody = document.getElementById("attendanceHistoryTable");
   if (!tbody) return;
@@ -555,7 +536,6 @@ function renderAttendanceHistory(records) {
           year: "numeric",
         })
       : "-";
-    const teacherName = attendance?.teacher_name || "-";
     const status = record.status || "-";
     const statusClass = status.toLowerCase().replace(/[^a-z0-9_-]/g, "");
     const tr = document.createElement("tr");
@@ -563,7 +543,7 @@ function renderAttendanceHistory(records) {
     tr.innerHTML = `
       <td>${escapeHTML(dateStr)}</td>
       <td>${escapeHTML(attendance?.subjects?.name || "-")}</td>
-      <td>${escapeHTML(teacherName)}</td>
+      <td>${renderAttendanceAuthor(attendance?.entered_by)}</td>
       <td>${escapeHTML(attendance?.assessments?.name || "-")}</td>
       <td><span class="status-tag ${statusClass}">${escapeHTML(status)}</span></td>
     `;
