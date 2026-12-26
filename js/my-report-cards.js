@@ -26,6 +26,11 @@ document.addEventListener("DOMContentLoaded", () => {
       button.classList.toggle("is-selected", active);
       button.setAttribute("aria-pressed", String(active));
     });
+    reportList.querySelectorAll(".student-reports__versions").forEach((label) => {
+      const select = label.querySelector("select");
+      label.hidden = ![...select.options].some((option) => option.value === selectedId);
+      if (!label.hidden) select.value = selectedId;
+    });
     if (report?.report_data) {
       const data = report.report_data;
       content.append(window.StudentReportSnapshot.render(data));
@@ -40,7 +45,18 @@ document.addEventListener("DOMContentLoaded", () => {
     reportList.replaceChildren();
     filters.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.reportFilter === activeType)));
     selectedId = String(filtered.find((report) => String(report.id) === preferredId)?.id || filtered[0]?.id || "");
+    const groups = new Map();
     for (const report of filtered) {
+      const period = report.report_data?.period || {};
+      const key = JSON.stringify([report.report_type, period.year_label, period.term_label, period.assessment_label]);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(report);
+    }
+    for (const versions of groups.values()) {
+      versions.sort((a, b) => Number(b.version) - Number(a.version) || new Date(b.sent_at) - new Date(a.sent_at));
+      const report = versions.find((item) => String(item.id) === selectedId) || versions[0];
+      const group = document.createElement("div");
+      group.className = "student-reports__group";
       const button = document.createElement("button");
       button.type = "button";
       button.className = "student-reports__item";
@@ -51,13 +67,36 @@ document.addEventListener("DOMContentLoaded", () => {
       const period = report.report_data?.period || {};
       detail.textContent = [period.year_label, period.term_label, period.assessment_label].filter(Boolean).join(" · ");
       const date = document.createElement("small");
-      date.textContent = `Version ${report.version} · ${new Date(report.sent_at).toLocaleDateString()}`;
+      date.textContent = versions.length > 1 ? `${versions.length} versions` : `Version ${report.version} · ${new Date(report.sent_at).toLocaleDateString()}`;
       button.append(title, detail, date);
+      let versionSelect = null;
       button.addEventListener("click", () => {
-        selectedId = String(report.id);
+        selectedId = versionSelect?.value || String(report.id);
         renderSelection();
       });
-      reportList.append(button);
+      group.append(button);
+      if (versions.length > 1) {
+        const label = document.createElement("label");
+        label.className = "student-reports__versions";
+        label.hidden = true;
+        const caption = document.createElement("span");
+        caption.textContent = "Version";
+        versionSelect = document.createElement("select");
+        for (const version of versions) {
+          const option = document.createElement("option");
+          option.value = String(version.id);
+          option.textContent = `${version.version} · ${new Date(version.sent_at).toLocaleDateString()}`;
+          versionSelect.append(option);
+        }
+        versionSelect.value = String(report.id);
+        versionSelect.addEventListener("change", () => {
+          selectedId = versionSelect.value;
+          renderSelection();
+        });
+        label.append(caption, versionSelect);
+        group.append(label);
+      }
+      reportList.append(group);
     }
     renderSelection();
   }

@@ -223,10 +223,44 @@ body:has(.student-reports) {
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
+.student-report-sheet .student-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .student-report-sheet .attendance-stat {
   display: flex;
   flex-direction: column;
 }
+.student-report-sheet .attendance-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.student-report-sheet .attendance-stat {
+  align-items: flex-start;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid #dce4ef;
+}
+.student-report-sheet .attendance-stat b {
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+.student-report-sheet .attendance-stat span {
+  font-size: 0.78rem;
+  color: #526781;
+}
+.student-report-sheet .attendance-present b { color: #167144; }
+.student-report-sheet .attendance-absent b { color: #b91c1c; }
+body.app-dark .student-report-sheet .attendance-stat {
+  border-color: #444;
+}
+body.app-dark .student-report-sheet .attendance-stat span {
+  color: #b8c4d5;
+}
+body.app-dark .student-report-sheet .attendance-present b { color: #86efac; }
+body.app-dark .student-report-sheet .attendance-absent b { color: #fca5a5; }
 .student-report-sheet .section-title {
   margin: 18px 0 8px;
   font-size: 1.125rem;
@@ -389,6 +423,9 @@ body.app-dark .student-reports__item {
   border-color: #444;
 }
 @media (max-width: 520px) {
+  .student-report-sheet .attendance-stat {
+    padding: 10px;
+  }
   .student-report-sheet {
     padding: 14px;
   }
@@ -423,6 +460,52 @@ body.app-dark .student-reports__item {
   .student-reports__workspace {
     gap: 28px;
   }
+}
+
+.student-reports__group + .student-reports__group {
+  border-top: 1px solid #e4eaf2;
+}
+.student-reports__group .student-reports__item {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 10px;
+  padding: 10px 13px;
+  border: 0;
+}
+.student-reports__group .student-reports__item strong {
+  font-size: 0.95rem;
+}
+.student-reports__group .student-reports__item small:first-of-type {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+.student-reports__group .student-reports__item small:last-of-type {
+  grid-row: 1;
+  grid-column: 2;
+  text-align: right;
+  font-size: 0.72rem;
+}
+.student-reports__versions:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px 10px;
+  font-size: 0.78rem;
+  color: #6b7d97;
+}
+.student-reports__versions select {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid #dbe4f0;
+  border-radius: 20px;
+  background: #fff;
+  color: #172b47;
+  font: inherit;
+}
+body.app-dark .student-reports__versions select {
+  background: #292929;
+  color: #eee;
+  border-color: #444;
 }
 @media print {
   body * {

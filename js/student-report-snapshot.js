@@ -170,7 +170,7 @@ window.StudentReportSnapshot = {
         ["Present", attendance.present],
         ["Absent", attendance.absent],
       ]) {
-        const stat = make("div", "attendance-stat");
+        const stat = make("div", `attendance-stat attendance-${label.toLowerCase()}`);
         stat.append(
           make("b", "", count),
           make(
