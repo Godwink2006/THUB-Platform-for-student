@@ -54,6 +54,11 @@ async function initSettingsPage() {
           <h2>School Information</h2>
           <i class="fa-solid fa-chevron-right settings-link-arrow" aria-hidden="true"></i>
         </a>
+        <a class="settings-link-row" href="legal.html?from=settings">
+          <span class="settings-link-icon"><i class="fa-solid fa-file-contract" aria-hidden="true"></i></span>
+          <span class="settings-row-copy"><strong>Pilot Terms &amp; Privacy</strong><small>Beta agreement &amp; data privacy notice</small></span>
+          <i class="fa-solid fa-chevron-right settings-link-arrow" aria-hidden="true"></i>
+        </a>
         <div class="settings-link-row settings-notifications-row">
           <span class="settings-link-icon"><i class="fa-solid fa-bell" aria-hidden="true"></i></span>
           <span class="settings-row-copy"><strong>Push Notifications</strong><small class="settings-action-status" id="pushNotificationStatus" aria-live="polite">Checking this device…</small></span>

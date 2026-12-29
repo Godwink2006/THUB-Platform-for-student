@@ -39,9 +39,51 @@ function subscribeToMyProfilePhoto(client, userId) {
       void saveMyProfileCache(userId);
       updateDeletePhotoButtonState();
     })
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "student_enrollments",
+      filter: `student_id=eq.${userId}`,
+    }, async () => {
+      try {
+        window.clearSupabaseReadCache?.();
+        const authCtx = await window.getAuthContext?.(true);
+        const profile = authCtx?.profile;
+        if (String(profile?.role || "").trim().toLowerCase() !== "student") return;
+        let enrollmentQuery = client
+          .from("student_enrollments")
+          .select("enrollment_status")
+          .eq("student_id", userId);
+        if (profile?.school_id) {
+          enrollmentQuery = enrollmentQuery.eq("school_id", profile.school_id);
+        }
+        const { data: enrollment, error } = await enrollmentQuery;
+        if (error) throw error;
+        const isRestrictedType = (enrollment || []).some((record) =>
+          ["graduated", "transferred", "transfered"].includes(
+            String(record.enrollment_status || "").trim().toLowerCase(),
+          ),
+        );
+        const notice = document.getElementById("profileInformationNotice");
+        if (isRestrictedType) {
+          setProfileEditability(false);
+          if (notice) {
+            notice.textContent =
+              "Your enrollment is marked as graduated or transferred. Profile details are read-only; you can still change your password below.";
+            notice.hidden = false;
+          }
+        } else {
+          setProfileEditability(true);
+          if (notice) notice.hidden = true;
+        }
+        await saveMyProfileCache(userId);
+      } catch (error) {
+        console.warn("Could not update profile editability from enrollment changes:", error);
+      }
+    })
     .subscribe((status, error) => {
       if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-        console.warn("Profile photo live updates are unavailable:", error || status);
+        console.warn("Profile live updates are unavailable:", error || status);
       }
     });
 

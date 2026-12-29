@@ -184,14 +184,21 @@ async function loadStudentDashboard(options = {}) {
 }
 
 async function loadStudentAttendanceSummary(client, studentId) {
-  const [{ data: records, error: recordsError }, historyIndex] = await Promise.all([
+  const [{ data: records, error: recordsError }, historyIndex, historicalRes] = await Promise.all([
     client
       .from("attendance_records")
       .select("id, status, attendance_id")
       .eq("student_id", studentId),
     window.getStudentTransferHistoryIndex?.(client),
+    client
+      .from("historical_academic_summaries")
+      .select("id, academic_year_id, present_count, absent_count, academic_years ( id, status )")
+      .eq("student_id", studentId),
   ]);
   if (recordsError) throw recordsError;
+  if (historicalRes?.error) {
+    console.warn("Could not load historical attendance summary for dashboard:", historicalRes.error);
+  }
   const historicalIds = historyIndex?.recordIds?.attendance || new Set();
   const currentRecords = (records || []).filter(
     (record) => !historicalIds.has(String(record.id)),
@@ -218,10 +225,24 @@ async function loadStudentAttendanceSummary(client, studentId) {
   }
 
   const validRecords = currentRecords.filter((record) => validAttendanceIds.has(String(record.attendance_id)));
-  const present = validRecords.filter((record) => String(record.status || "").toLowerCase() === "present").length;
-  const rate = validRecords.length ? Math.round((present / validRecords.length) * 100) : 0;
-  const detail = validRecords.length
-    ? `${present} present out of ${validRecords.length} recorded ${validRecords.length === 1 ? "class" : "classes"}`
+  let present = validRecords.filter((record) => String(record.status || "").toLowerCase() === "present").length;
+  let totalMarks = validRecords.length;
+
+  const historicalRows = historicalRes?.error ? [] : (historicalRes?.data || []);
+  for (const summary of historicalRows) {
+    const academicYear = Array.isArray(summary.academic_years)
+      ? summary.academic_years[0] ?? null
+      : summary.academic_years ?? null;
+    if (String(academicYear?.status || "").trim().toLowerCase() !== "active") continue;
+    const histPresent = Math.max(0, Number(summary.present_count) || 0);
+    const histAbsent = Math.max(0, Number(summary.absent_count) || 0);
+    present += histPresent;
+    totalMarks += histPresent + histAbsent;
+  }
+
+  const rate = totalMarks ? Math.round((present / totalMarks) * 100) : 0;
+  const detail = totalMarks
+    ? `${present} present out of ${totalMarks} recorded ${totalMarks === 1 ? "class" : "classes"}`
     : "No active year attendance records yet";
 
   const attendance = { rate, detail, scope: "active_year" };
@@ -351,6 +372,12 @@ function subscribeToStudentDashboardRealtime(client, schoolId, userId) {
         schema: "public",
         table: "academic_years",
         filter: `school_id=eq.${schoolId}`,
+      }, () => scheduleStudentAttendanceRefresh(client, userId))
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "historical_academic_summaries",
+        filter: `student_id=eq.${userId}`,
       }, () => scheduleStudentAttendanceRefresh(client, userId));
   }
   studentAnnouncementChannel = channel.subscribe((status, error) => {

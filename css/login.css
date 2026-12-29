@@ -274,6 +274,23 @@ i {
   line-height: 1.7;
 }
 
+.login-legal-note {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.login-legal-note a {
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.login-legal-note a:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 992px) {
   .left-panel {
     display: none;

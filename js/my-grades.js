@@ -67,6 +67,7 @@ function restoreCachedStudentGrades() {
   if (
     !cached?.data ||
     cached.data.filterScope !== "active_defaults" ||
+    cached.data.includesHistorical !== true ||
     !Array.isArray(cached.data.grades) ||
     !Array.isArray(cached.data.terms) ||
     !Array.isArray(cached.data.creators) ||
@@ -117,10 +118,44 @@ async function loadStudentGradeData(options = {}) {
       enrollmentQuery = enrollmentQuery.eq("school_id", schoolId);
     }
 
+    let historicalQuery = client
+      .from("historical_subject_results")
+      .select(`
+        id,
+        summary_id,
+        school_id,
+        student_id,
+        academic_year_id,
+        term_id,
+        assessment_id,
+        subject_id,
+        score,
+        maximum_marks,
+        remarks,
+        created_by,
+        created_at,
+        subjects ( id, name ),
+        terms ( id, name, academic_year_id ),
+        academic_years ( id, year_label, status ),
+        assessments ( id, name, maximum_marks ),
+        historical_academic_summaries!inner (
+          id,
+          class_id,
+          notes,
+          classes ( id, name, status, is_archived )
+        )
+      `)
+      .eq("student_id", user.id)
+      .order("created_at", { ascending: false });
+    if (schoolId) {
+      historicalQuery = historicalQuery.eq("school_id", schoolId);
+    }
+
     const [
       { data: studentData },
       historyIndex,
       { data, error },
+      historicalRes,
       { data: gradeCreators, error: gradeCreatorsError },
       termsRes,
       enrollmentsRes,
@@ -156,6 +191,7 @@ async function loadStudentGradeData(options = {}) {
         .eq("student_id", user.id)
         .eq("grades.status", "submitted")
         .order("created_at", { ascending: false }),
+      historicalQuery,
       client.rpc("student_grade_creator_names"),
       schoolId
         ? client
@@ -167,16 +203,57 @@ async function loadStudentGradeData(options = {}) {
     ]);
 
     if (error) throw error;
+    if (historicalRes?.error) {
+      console.warn("Could not load historical subject results:", historicalRes.error);
+    }
     activeStudentClassId = studentData?.class_id ? String(studentData.class_id) : "";
     const historicalGradeIds = historyIndex?.recordIds?.grade || new Set();
 
-    cachedStudentGrades = (data || [])
+    const liveGrades = (data || [])
       .filter((record) => !historicalGradeIds.has(String(record.id)))
       .map((record) => ({
         ...record,
         grades: getOneRelation(record.grades),
       }))
       .filter((record) => record.grades);
+
+    const historicalSubjectGrades = (historicalRes?.error ? [] : (historicalRes?.data || []))
+      .map((row) => {
+        const summary = getOneRelation(row.historical_academic_summaries);
+        const assessment = getOneRelation(row.assessments);
+        const maxMarks = row.maximum_marks ?? assessment?.maximum_marks ?? null;
+        return {
+          id: `historical:${row.id}`,
+          score: row.score,
+          remarks: row.remarks || summary?.notes || null,
+          created_at: row.created_at,
+          student_id: row.student_id,
+          isHistorical: true,
+          grades: {
+            id: `historical-summary:${row.summary_id || row.id}`,
+            status: "submitted",
+            created_by: row.created_by || null,
+            date_recorded: row.created_at,
+            term_id: row.term_id,
+            academic_year_id: row.academic_year_id,
+            assessment_id: row.assessment_id,
+            class_id: summary?.class_id || null,
+            subject_id: row.subject_id,
+            subjects: getOneRelation(row.subjects),
+            terms: getOneRelation(row.terms),
+            academic_years: getOneRelation(row.academic_years),
+            assessments: assessment,
+            assessment_categories: {
+              id: "historical-summary",
+              name: assessment?.name ? `${assessment.name} (Historical)` : "Historical Record",
+              marks: maxMarks,
+            },
+            classes: getOneRelation(summary?.classes),
+          },
+        };
+      });
+
+    cachedStudentGrades = [...liveGrades, ...historicalSubjectGrades];
 
     cachedStudentGradeCreators = new Map();
     if (gradeCreatorsError) {
@@ -261,6 +338,7 @@ async function loadStudentGradeData(options = {}) {
       creators: [...cachedStudentGradeCreators.entries()],
       activeClassId: activeStudentClassId,
       filterScope: "active_defaults",
+      includesHistorical: true,
     });
     setupStudentGradeFilters();
     renderSelectedStudentGrades();
@@ -529,6 +607,7 @@ async function renderSelectedStudentGrades() {
           score: record.score,
           weight: category?.marks ?? "-",
           creatorId: grade.created_by ? String(grade.created_by) : null,
+          isHistorical: Boolean(record.isHistorical),
         });
       });
 
@@ -548,7 +627,7 @@ async function renderSelectedStudentGrades() {
                       <td>${escapeHTML(item.categoryName)}</td>
                       <td><strong>${item.score ?? "N/A"}</strong></td>
                       <td>${item.weight}</td>
-                      <td>${renderStudentGradeAuthor(cachedStudentGradeCreators.get(item.creatorId), item.creatorId)}</td>
+                      <td>${renderStudentGradeAuthor(cachedStudentGradeCreators.get(item.creatorId), item.creatorId, item.isHistorical)}</td>
                     </tr>`).join("")}
                 </tbody>
               </table>
@@ -591,8 +670,11 @@ async function renderSelectedStudentGrades() {
   }
 }
 
-function renderStudentGradeAuthor(profile, profileId) {
+function renderStudentGradeAuthor(profile, profileId, isHistorical = false) {
   if (!profile) {
+    if (isHistorical) {
+      return `<span><strong>Historical Record</strong><small style="display:block;color:#718096;">Prior assessment entry</small></span>`;
+    }
     return `<span class="table-muted">${profileId ? "Name unavailable" : "Unknown"}</span>`;
   }
 

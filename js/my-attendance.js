@@ -1,7 +1,9 @@
 let allAttendanceRecords = [];
+let allHistoricalAttendanceSummaries = [];
 let attendanceLoadContext = null;
 let attendanceAcademicYears = [];
 let attendanceYearCache = new Map();
+let attendanceHistoricalYearCache = new Map();
 let attendanceYearRequestId = 0;
 let cachedAttendanceYearId = "";
 const MY_ATTENDANCE_CACHE_PAGE = "my-attendance-v2";
@@ -77,32 +79,42 @@ function restoreCachedAttendance() {
   if (
     !cached?.data ||
     !["selected_year", "active_defaults"].includes(cached.data.filterScope) ||
+    cached.data.includesHistorical !== true ||
     !Array.isArray(cached.data.records) ||
+    !Array.isArray(cached.data.historicalSummaries) ||
     !cachedAttendanceMatchesSession(cached.userId)
   ) return false;
 
   attendanceCacheRestored = true;
   attendanceCachedUserId = cached.userId;
   const cachedRecords = cached.data.records;
+  const cachedHistorical = cached.data.historicalSummaries;
   cachedAttendanceYearId = String(
     cached.data.academicYearId ||
     cachedRecords.find((record) => isAttendanceEntityActive(record.attendance?.academic_years))?.attendance?.academic_year_id ||
+    cachedHistorical.find((summary) => isAttendanceEntityActive(summary.academic_years))?.academic_year_id ||
     cachedRecords[0]?.attendance?.academic_year_id ||
+    cachedHistorical[0]?.academic_year_id ||
     "",
   );
   attendanceAcademicYears = Array.isArray(cached.data.academicYears)
     ? cached.data.academicYears
-    : [...new Map(cachedRecords
-        .map((record) => getOneRelation(record.attendance?.academic_years))
+    : [...new Map([
+        ...cachedRecords.map((record) => getOneRelation(record.attendance?.academic_years)),
+        ...cachedHistorical.map((summary) => getOneRelation(summary.academic_years)),
+      ]
         .filter((year) => year?.id)
         .map((year) => [String(year.id), year])).values()];
   allAttendanceRecords = cached.data.filterScope === "active_defaults" && cachedAttendanceYearId
     ? cachedRecords.filter((record) => String(record.attendance?.academic_year_id) === cachedAttendanceYearId)
     : cachedRecords;
+  allHistoricalAttendanceSummaries = cached.data.filterScope === "active_defaults" && cachedAttendanceYearId
+    ? cachedHistorical.filter((summary) => String(summary.academic_year_id) === cachedAttendanceYearId)
+    : cachedHistorical;
   populateAcademicYearFilter();
   const yearFilter = document.getElementById("academicYearFilter");
   if (yearFilter && cachedAttendanceYearId) yearFilter.value = cachedAttendanceYearId;
-  populateDropdownFilters(allAttendanceRecords);
+  populateDropdownFilters(allAttendanceRecords, allHistoricalAttendanceSummaries);
   applyFiltersAndRender();
   return true;
 }
@@ -144,6 +156,7 @@ async function loadStudentAttendanceData(options = {}) {
     if (refresh) {
       window.studentTransferHistoryIndex = null;
       attendanceYearCache.clear();
+      attendanceHistoricalYearCache.clear();
       attendanceLoadContext = null;
     }
     await prepareStudentAttendanceData(user.id, authCtx?.profile?.school_id, client);
@@ -159,13 +172,13 @@ async function loadStudentAttendanceData(options = {}) {
     await loadAttendanceYear(selectedYear, { persist: true, background: refresh });
   } catch (error) {
     console.error("Error loading student attendance:", error);
-    if (!allAttendanceRecords.length && tableBody) {
+    if (!allAttendanceRecords.length && !allHistoricalAttendanceSummaries.length && tableBody) {
       tableBody.innerHTML = `
         <tr><td colspan="5" class="attendance-state attendance-state-error">
           ${escapeHTML(error.message || "Could not load attendance records. Refresh the page or try again.")}
         </td></tr>`;
-      calculateOverviewStats([]);
-      renderSubjectCards([]);
+      calculateOverviewStats([], []);
+      renderSubjectCards([], []);
     }
     showToast(
       window.getSupabaseErrorMessage?.(error, "Could not load attendance records."),
@@ -253,7 +266,8 @@ async function loadAttendanceYear(yearId, options = {}) {
 
   try {
     let records = attendanceYearCache.get(cacheKey);
-    if (!records) {
+    let historicalSummaries = attendanceHistoricalYearCache.get(cacheKey);
+    if (!records || !historicalSummaries) {
       const {
         userId,
         client,
@@ -292,8 +306,39 @@ async function loadAttendanceYear(yearId, options = {}) {
         .eq("student_id", userId)
         .eq("attendance.academic_year_id", cacheKey);
       if (schoolId) query = query.eq("school_id", schoolId);
-      const { data: attendanceRecords, error } = await query;
+
+      let historicalQuery = client
+        .from("historical_academic_summaries")
+        .select(`
+          id,
+          school_id,
+          student_id,
+          class_id,
+          academic_year_id,
+          term_id,
+          assessment_id,
+          present_count,
+          absent_count,
+          notes,
+          created_by,
+          created_at,
+          classes ( id, name, status, is_archived ),
+          terms ( id, name ),
+          academic_years ( id, year_label, status ),
+          assessments ( id, name )
+        `)
+        .eq("student_id", userId)
+        .eq("academic_year_id", cacheKey);
+      if (schoolId) historicalQuery = historicalQuery.eq("school_id", schoolId);
+
+      const [{ data: attendanceRecords, error }, historicalRes] = await Promise.all([
+        query,
+        historicalQuery,
+      ]);
       if (error) throw error;
+      if (historicalRes?.error) {
+        console.warn("Could not load historical attendance summaries:", historicalRes.error);
+      }
 
       records = (attendanceRecords || [])
         .filter((record) => !historicalAttendanceIds.has(String(record.id)))
@@ -326,13 +371,34 @@ async function loadAttendanceYear(yearId, options = {}) {
         })
         .filter(Boolean);
 
+      historicalSummaries = (historicalRes?.error ? [] : (historicalRes?.data || []))
+        .map((summary) => {
+          const classes = getOneRelation(summary.classes);
+          const classId = summary.class_id ? String(summary.class_id) : "";
+          return {
+            ...summary,
+            terms: getOneRelation(summary.terms),
+            academic_years: getOneRelation(summary.academic_years),
+            assessments: getOneRelation(summary.assessments),
+            entered_by: summary.created_by ? (teacherNameMap.get(String(summary.created_by)) || null) : null,
+            classes: classes
+              ? {
+                  ...classes,
+                  is_current_student_class: Boolean(currentClassId && classId === currentClassId),
+                }
+              : classes,
+          };
+        });
+
       attendanceYearCache.set(cacheKey, records);
+      attendanceHistoricalYearCache.set(cacheKey, historicalSummaries);
     }
 
     if (requestId !== attendanceYearRequestId) return;
     cachedAttendanceYearId = cacheKey;
     allAttendanceRecords = records;
-    populateDropdownFilters(allAttendanceRecords);
+    allHistoricalAttendanceSummaries = historicalSummaries;
+    populateDropdownFilters(allAttendanceRecords, allHistoricalAttendanceSummaries);
     populateAcademicYearFilter();
     const yearFilter = document.getElementById("academicYearFilter");
     if (yearFilter) yearFilter.value = cacheKey;
@@ -341,9 +407,11 @@ async function loadAttendanceYear(yearId, options = {}) {
     if (options.persist) {
       await window.studentPageCache?.write(MY_ATTENDANCE_CACHE_PAGE, attendanceLoadContext.userId, {
         records: allAttendanceRecords,
+        historicalSummaries: allHistoricalAttendanceSummaries,
         academicYearId: cacheKey,
         academicYears: attendanceAcademicYears,
         filterScope: "active_defaults",
+        includesHistorical: true,
       });
       attendanceCacheRestored = true;
       attendanceCachedUserId = attendanceLoadContext.userId;
@@ -441,7 +509,7 @@ function fillAttendanceFilter(select, placeholder, values, optionsConfig = {}) {
   }
 }
 
-function populateDropdownFilters(records) {
+function populateDropdownFilters(records, historicalSummaries = []) {
   const subjectFilter = document.getElementById("subjectFilter");
   const termFilter = document.getElementById("termFilter");
   const classFilter = document.getElementById("classFilter");
@@ -470,6 +538,22 @@ function populateDropdownFilters(records) {
     const assessmentId = attendance.assessment_id || attendance.assessments?.id;
     if (assessmentId && attendance.assessments?.name) {
       assessments.push({ id: assessmentId, name: attendance.assessments.name });
+    }
+  });
+
+  historicalSummaries.forEach((summary) => {
+    if (summary.class_id) {
+      const classId = String(summary.class_id);
+      classes.set(classId, summary.classes?.name || "Class");
+      if (summary.classes?.is_current_student_class) {
+        currentStudentClassIds.add(classId);
+      } else if (isAttendanceEntityActive(summary.classes, { checkArchived: true })) {
+        fallbackActiveClassIds.add(classId);
+      }
+    }
+    const assessmentId = summary.assessment_id || summary.assessments?.id;
+    if (assessmentId && summary.assessments?.name) {
+      assessments.push({ id: assessmentId, name: summary.assessments.name });
     }
   });
 
@@ -512,16 +596,16 @@ function renderAttendanceAuthor(profile) {
   return escapeHTML(profile?.full_name || "Unknown");
 }
 
-function renderAttendanceHistory(records) {
+function renderAttendanceHistory(records, historicalSummaries = [], selectedStatus = "all") {
   const tbody = document.getElementById("attendanceHistoryTable");
   if (!tbody) return;
   tbody.innerHTML = "";
 
-  if (!records?.length) {
+  if (!records?.length && !historicalSummaries?.length) {
     tbody.innerHTML = `
       <tr>
         <td colspan="5" class="attendance-empty-state">
-          ${allAttendanceRecords.length ? "No matching attendance records found for these filters." : "No attendance records are available yet."}
+          ${allAttendanceRecords.length || allHistoricalAttendanceSummaries.length ? "No matching attendance records found for these filters." : "No attendance records are available yet."}
         </td>
       </tr>`;
     return;
@@ -549,10 +633,39 @@ function renderAttendanceHistory(records) {
     `;
     tbody.appendChild(tr);
   });
+
+  historicalSummaries.forEach((summary) => {
+    const presentCount = Math.max(0, Number(summary.present_count) || 0);
+    const absentCount = Math.max(0, Number(summary.absent_count) || 0);
+    const normalizedStatus = String(selectedStatus || "all").toLowerCase();
+    const badges = [];
+    if (normalizedStatus !== "absent" && presentCount > 0) {
+      badges.push(`<span class="status-tag present">${presentCount} Present</span>`);
+    }
+    if (normalizedStatus !== "present" && absentCount > 0) {
+      badges.push(`<span class="status-tag absent">${absentCount} Absent</span>`);
+    }
+    if (!badges.length) return;
+
+    const termName = summary.terms?.name ? `${summary.terms.name} · ` : "";
+    const assessmentLabel = `${termName}${summary.assessments?.name || "Historical period"}`;
+    const subjectLabel = summary.notes
+      ? `All Subjects (${summary.notes})`
+      : "All Subjects (Period total)";
+    const tr = document.createElement("tr");
+
+    tr.innerHTML = `
+      <td>Historical summary</td>
+      <td>${escapeHTML(subjectLabel)}</td>
+      <td>${escapeHTML(summary.entered_by?.full_name || "Historical Record")}</td>
+      <td>${escapeHTML(assessmentLabel)}</td>
+      <td>${badges.join(" ")}</td>
+    `;
+    tbody.appendChild(tr);
+  });
 }
 
-function calculateOverviewStats(records) {
-  const total = records.length;
+function calculateOverviewStats(records, historicalSummaries = [], selectedStatus = "all") {
   let present = 0;
   let absent = 0;
 
@@ -562,6 +675,17 @@ function calculateOverviewStats(records) {
     else if (status === "absent") absent++;
   });
 
+  const normalizedStatus = String(selectedStatus || "all").toLowerCase();
+  historicalSummaries.forEach((summary) => {
+    if (normalizedStatus !== "absent") {
+      present += Math.max(0, Number(summary.present_count) || 0);
+    }
+    if (normalizedStatus !== "present") {
+      absent += Math.max(0, Number(summary.absent_count) || 0);
+    }
+  });
+
+  const total = present + absent;
   const rate = total ? Math.round((present / total) * 100) : 0;
   const rateElement = document.getElementById("overallRate");
   const presentElement = document.getElementById("totalPresent");
@@ -571,7 +695,7 @@ function calculateOverviewStats(records) {
   if (absentElement) absentElement.textContent = absent;
 }
 
-function renderSubjectCards(records) {
+function renderSubjectCards(records, historicalSummaries = []) {
   const container = document.getElementById("subjectCardsContainer");
   if (!container) return;
   container.innerHTML = "";
@@ -586,7 +710,12 @@ function renderSubjectCards(records) {
   });
 
   if (!subjectsMap.size) {
-    container.innerHTML = `<p class="attendance-empty-state">${allAttendanceRecords.length ? "No subject data for this filter selection." : "No subject attendance is available yet."}</p>`;
+    const emptyMessage = historicalSummaries.length
+      ? "Historical attendance is recorded as period totals below (no per-subject breakdown)."
+      : allAttendanceRecords.length
+        ? "No subject data for this filter selection."
+        : "No subject attendance is available yet.";
+    container.innerHTML = `<p class="attendance-empty-state">${emptyMessage}</p>`;
     return;
   }
 
@@ -632,7 +761,21 @@ function applyFiltersAndRender() {
     );
   });
 
-  calculateOverviewStats(filteredRecords);
-  renderSubjectCards(filteredRecords);
-  renderAttendanceHistory(filteredRecords);
+  const filteredHistoricalSummaries = allHistoricalAttendanceSummaries.filter((summary) => {
+    if (selectedSubject !== "all") return false;
+    const matchesYear = window.filterSelectionMatches?.(selectedYear, summary.academic_year_id, ["all"]) ?? (Boolean(selectedYear) && String(summary.academic_year_id) === selectedYear);
+    const matchesSemester = selectedSemester === "all" || getSemesterNumber(summary.terms?.name) === Number(selectedSemester);
+    const matchesClass = window.filterSelectionMatches?.(selectedClass, summary.class_id, ["all"]) ?? (Boolean(selectedClass) && String(summary.class_id) === selectedClass);
+    const matchesPeriod = selectedPeriod === "all" || selectedAssessmentIds.includes(String(summary.assessment_id || summary.assessments?.id));
+    if (!matchesYear || !matchesSemester || !matchesClass || !matchesPeriod) return false;
+    const presentCount = Math.max(0, Number(summary.present_count) || 0);
+    const absentCount = Math.max(0, Number(summary.absent_count) || 0);
+    if (selectedStatus === "present") return presentCount > 0;
+    if (selectedStatus === "absent") return absentCount > 0;
+    return presentCount > 0 || absentCount > 0;
+  });
+
+  calculateOverviewStats(filteredRecords, filteredHistoricalSummaries, selectedStatus);
+  renderSubjectCards(filteredRecords, filteredHistoricalSummaries);
+  renderAttendanceHistory(filteredRecords, filteredHistoricalSummaries, selectedStatus);
 }

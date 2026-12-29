@@ -13,6 +13,9 @@ let booksStudentId = "";
 let booksSchoolId = "";
 let booksCacheRestored = false;
 let booksRealtimeChannel = null;
+let booksRealtimeChannelKey = "";
+let booksRealtimeRefreshTimer = null;
+let activeHistoryBookId = "";
 
 function readBooksCache() {
   if (!booksCacheKey) return null;
@@ -176,6 +179,7 @@ function showBooksCatalogLoading() {
 async function refreshBookFromRealtime(bookId) {
   if (!booksAccessVerified || !booksSchoolId || !bookId) return;
 
+  window.clearSupabaseReadCache?.();
   const { data: book, error } = await window.supabaseClient
     .from("books")
     .select("id, school_id, title, author, book_code, description, cover_image_url, shelf_location, available_copies, created_at, status, departments ( name )")
@@ -211,40 +215,81 @@ async function refreshBookFromRealtime(bookId) {
   updateBooksNextButton();
 }
 
-function subscribeToBooks(schoolId) {
-  if (!window.supabaseClient || !schoolId) return;
-  if (booksRealtimeChannel) void window.supabaseClient.removeChannel(booksRealtimeChannel);
+function scheduleBooksRealtimeRefresh(bookId = "") {
+  window.clearTimeout(booksRealtimeRefreshTimer);
+  booksRealtimeRefreshTimer = window.setTimeout(async () => {
+    window.clearSupabaseReadCache?.();
+    if (bookId) {
+      await refreshBookFromRealtime(bookId);
+    } else {
+      await loadBookCatalog({ preserveCurrent: true });
+    }
+    const studentModal = document.getElementById("studentHistoryModal");
+    if (
+      studentModal &&
+      !studentModal.hidden &&
+      activeHistoryBookId &&
+      (!bookId || String(bookId) === String(activeHistoryBookId))
+    ) {
+      void openStudentBookHistoryModal(activeHistoryBookId, { silent: true });
+    }
+  }, 150);
+}
 
-  booksRealtimeChannel = window.supabaseClient
-    .channel(`student-books:${schoolId}`)
+function subscribeToBooks(schoolId, studentId = booksStudentId) {
+  const client = window.supabaseClient;
+  if (!client || !schoolId || typeof client.channel !== "function") return;
+  const channelKey = `${studentId || ""}:${schoolId}`;
+  if (booksRealtimeChannel && booksRealtimeChannelKey === channelKey) return;
+  if (booksRealtimeChannel) void client.removeChannel(booksRealtimeChannel);
+
+  booksRealtimeChannelKey = channelKey;
+  let channel = client
+    .channel(`student-books:${channelKey}`)
     .on("postgres_changes", {
-      event: "INSERT",
+      event: "*",
       schema: "public",
       table: "books",
       filter: `school_id=eq.${schoolId}`,
     }, (payload) => {
-      const row = payload.new;
-      if (!row?.id || String(row.school_id) !== String(schoolId)) return;
-      void refreshBookFromRealtime(row.id);
+      const row = payload.new?.id ? payload.new : payload.old;
+      if (!row?.id || (row.school_id && String(row.school_id) !== String(schoolId))) return;
+      scheduleBooksRealtimeRefresh(row.id);
     })
     .on("postgres_changes", {
-      event: "UPDATE",
+      event: "*",
       schema: "public",
-      table: "books",
+      table: "book_borrowings",
       filter: `school_id=eq.${schoolId}`,
     }, (payload) => {
-      const row = payload.new;
-      if (!row?.id || String(row.school_id) !== String(schoolId)) return;
-      void refreshBookFromRealtime(row.id);
-    })
-    .subscribe((status, error) => {
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-        console.warn("Books live updates are unavailable:", error || status);
-      }
+      const row = payload.new?.book_id ? payload.new : payload.old;
+      scheduleBooksRealtimeRefresh(row?.book_id || "");
     });
 
+  if (studentId) {
+    channel = channel.on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "student_enrollments",
+      filter: `student_id=eq.${studentId}`,
+    }, () => {
+      window.clearSupabaseReadCache?.();
+      window.clearAuthContext?.();
+      void initializeBooksPage();
+    });
+  }
+
+  booksRealtimeChannel = channel.subscribe((status, error) => {
+    if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+      console.warn("Books live updates are unavailable:", error || status);
+    }
+  });
+
   window.addEventListener("pagehide", () => {
-    if (booksRealtimeChannel) void window.supabaseClient.removeChannel(booksRealtimeChannel);
+    window.clearTimeout(booksRealtimeRefreshTimer);
+    if (booksRealtimeChannel) void client.removeChannel(booksRealtimeChannel);
+    booksRealtimeChannel = null;
+    booksRealtimeChannelKey = "";
   }, { once: true });
 }
 
@@ -335,7 +380,7 @@ async function initializeBooksPage(options = {}) {
     }
 
     hideBooksNotice();
-    subscribeToBooks(booksSchoolId);
+    subscribeToBooks(booksSchoolId, booksStudentId);
     booksCacheRestored = false;
     await loadBookCatalog({
       preserveCurrent: matchingCachedCatalog && allCatalogBooks.length > 0,
@@ -497,7 +542,7 @@ function renderBookCards(booksToRender) {
         <img
           src="${escapeHtml(coverSrc)}"
           alt="${escapeHtml(book.title)}"
-          onerror="this.onerror=null; this.src='https://cdn-icons-png.flaticon.com/512/149/149071.png';"
+          data-fallback-src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
         />
       </div>
       <div class="book-card-body">
@@ -506,7 +551,7 @@ function renderBookCards(booksToRender) {
         <p class="book-card-author">By ${escapeHtml(book.author || "Unknown")}</p>
         <div class="book-card-footer">
           <span class="book-copies-text">Shelf: <strong>${escapeHtml(book.shelf_location || "N/A")}</strong></span>
-<button class="book-view-details-btn" onclick="openStudentBookHistoryModal('${book.id}')">
+<button type="button" class="book-view-details-btn" data-book-id="${escapeHtml(book.id)}">
   View
 </button>
         </div>
@@ -533,39 +578,59 @@ document.addEventListener("DOMContentLoaded", async () => {
   document
     .getElementById("refreshBooksCatalog")
     ?.addEventListener("click", () => void initializeBooksPage({ refresh: true }));
+  document
+    .getElementById("closeStudentHistoryModalBtn")
+    ?.addEventListener("click", closeStudentHistoryModal);
+  document
+    .getElementById("bookCardGrid")
+    ?.addEventListener("click", (event) => {
+      const btn = event.target.closest(".book-view-details-btn[data-book-id]");
+      if (btn?.dataset.bookId) {
+        void openStudentBookHistoryModal(btn.dataset.bookId);
+      }
+    });
   restoreCachedBooksPage();
   initializeBooksPage();
 });
 
 let activeStudentHistoryModalTrigger = null;
 
-async function openStudentBookHistoryModal(bookId) {
+async function openStudentBookHistoryModal(bookId, options = {}) {
+  const silent = options.silent === true;
   if (!booksAccessVerified) {
-    showToast("Checking your student access. Please try again in a moment.", "info");
+    if (!silent) {
+      showToast("Checking your student access. Please try again in a moment.", "info");
+    }
     return;
   }
   if (booksGraduatedAccess) {
-    showToast("Borrowing history is unavailable because your enrollment is marked as graduated or transferred.", "error");
+    if (!silent) {
+      showToast("Borrowing history is unavailable because your enrollment is marked as graduated or transferred.", "error");
+    }
     return;
   }
   const studentModal = document.getElementById("studentHistoryModal");
   if (!studentModal) {
-    if (typeof showToast === "function") {
+    if (!silent && typeof showToast === "function") {
       showToast("Modal element not found.", "error");
     }
     return;
   }
 
-  if (studentModal.hidden) {
+  const wasHidden = studentModal.hidden;
+  if (wasHidden) {
     activeStudentHistoryModalTrigger = document.activeElement;
   }
+  activeHistoryBookId = String(bookId || "");
   studentModal.hidden = false;
   studentModal.setAttribute("aria-hidden", "false");
   if (typeof lockBodyScroll === "function") lockBodyScroll();
-  studentModal.querySelector(".student-modal-close-btn")?.focus();
+  if (wasHidden) {
+    studentModal.querySelector(".student-modal-close-btn")?.focus();
+  }
 
   const historyContainer = document.getElementById("studentHistoryContent");
-  if (historyContainer) {
+  if (historyContainer && (!silent || wasHidden)) {
     historyContainer.innerHTML = `
       <div style="text-align: center; padding: 2rem; color: #64748b;">
         <i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i> Loading your history...
@@ -617,7 +682,7 @@ async function openStudentBookHistoryModal(bookId) {
         <p><strong>Description:</strong> ${escapeHtml(book.description || "No description available.")}</p>
       </section>
       <section class="book-history-borrower" aria-label="Borrower profile">
-        <img class="app-person-avatar" src="${escapeHtml(photoUrl)}" alt="" aria-hidden="true" onerror="this.onerror=null;this.src='${escapeHtml(window.DEFAULT_PROFILE_AVATAR || "")}'" />
+        <img class="app-person-avatar" src="${escapeHtml(photoUrl)}" alt="" aria-hidden="true" data-fallback-avatar="true" />
         <span class="app-person-meta">
           <strong>${escapeHtml(borrowerName)}</strong>
           <small>Student</small>
@@ -708,6 +773,7 @@ function escapeHtml(str) {
 }
 
 function closeStudentHistoryModal() {
+  activeHistoryBookId = "";
   const studentModal = document.getElementById("studentHistoryModal");
   if (studentModal) {
     studentModal.hidden = true;

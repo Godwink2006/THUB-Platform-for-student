@@ -152,7 +152,9 @@
                   <button
                     type="button"
                     class="toggle-password"
-                    onclick="togglePassword('password')"
+                    data-toggle-password="password"
+                    aria-label="Show password"
+                    aria-pressed="false"
                   >
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
@@ -226,6 +228,11 @@
               </ol>
             </details>
           </section>
+
+          <p class="login-legal-note">
+            Pilot Evaluation (Beta) ·
+            <a href="/html/legal.html">Pilot Agreement &amp; Privacy Notice</a>
+          </p>
         </div>
       </div>
     </div>

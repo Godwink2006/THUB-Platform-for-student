@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "my-webpage"]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check JavaScript syntax
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const { execFileSync } = require("node:child_process");
+            const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+              const target = path.join(dir, entry.name);
+              return entry.isDirectory() ? walk(target) : [target];
+            });
+            const files = walk("js").filter((f) => f.endsWith(".js"));
+            for (const file of files) {
+              execFileSync(process.execPath, ["--check", "--input-type=commonjs"], {
+                input: fs.readFileSync(file, "utf8"),
+              });
+            }
+            console.log(`Checked ${files.length} JS files cleanly.`);
+          '
+
+      - name: Run verified test suites
+        run: |
+          node --test \
+            tests/smoke.test.mjs \
+            tests/security-config.test.mjs \
+            tests/student-report-snapshot.test.mjs \
+            tests/historical-records.test.mjs \
+            tests/attendance-author.test.mjs \
+            tests/modal-scroll-lock.test.mjs \
+            tests/workflow.integration.test.mjs

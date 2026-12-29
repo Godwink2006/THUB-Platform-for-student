@@ -283,6 +283,14 @@ body.app-dark .student-report-sheet .attendance-absent b { color: #fca5a5; }
 .student-report-sheet th {
   background: #edf4ff;
 }
+.student-report-sheet .grade-table th.summary-col-heading {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+.student-report-sheet .grade-table td.summary-avg-cell {
+  font-weight: 700;
+  background: #f8fafc;
+}
 .student-report-sheet .student-sub {
   display: block;
   font-size: 0.8em;
@@ -340,6 +348,14 @@ body.app-dark .student-report-sheet .student-meta > div,
 body.app-dark .student-report-sheet .attendance-stat,
 body.app-dark .student-report-sheet th {
   background: #333;
+}
+body.app-dark .student-report-sheet .grade-table th.summary-col-heading {
+  background: #3b4658;
+  color: #f8fafc;
+}
+body.app-dark .student-report-sheet .grade-table td.summary-avg-cell {
+  background: #2b323d;
+  color: #f8fafc;
 }
 body.app-dark .student-report-sheet :is(th, td, .sheet-heading) {
   border-color: #444;

@@ -91,6 +91,15 @@ window.StudentReportSnapshot = {
     } else {
       const wrapper = make("div", "table-wrap");
       const table = make("table", "grade-table");
+      const summaryColumns = Array.isArray(snapshot.summary_columns)
+        ? snapshot.summary_columns
+        : [];
+      const summaryCells = new Map(
+        (snapshot.subject_summaries || []).map((entry) => [
+          JSON.stringify([entry.subject_id, entry.key]),
+          entry,
+        ]),
+      );
       const thead = make("thead");
       const groupRow = make("tr");
       const subjectHeading = make("th", "", "Subject");
@@ -101,9 +110,23 @@ window.StudentReportSnapshot = {
         cell.colSpan = group.count;
         groupRow.append(cell);
       }
+      if (summaryColumns.length) {
+        const summaryHeading = make(
+          "th",
+          "summary-col-heading",
+          snapshot.summary_group_label || "Summary",
+        );
+        summaryHeading.colSpan = summaryColumns.length;
+        groupRow.append(summaryHeading);
+      }
       const columnRow = make("tr");
       for (const column of columns)
         columnRow.append(make("th", "", column.name));
+      for (const summaryColumn of summaryColumns) {
+        columnRow.append(
+          make("th", "summary-col-heading", summaryColumn.name),
+        );
+      }
       thead.append(groupRow, columnRow);
       const tbody = make("tbody");
       const cells = new Map(
@@ -135,20 +158,58 @@ window.StudentReportSnapshot = {
           }
           row.append(cell);
         }
+        for (const summaryColumn of summaryColumns) {
+          const summaryCell = summaryCells.get(
+            JSON.stringify([subject.id, summaryColumn.key]),
+          );
+          row.append(
+            make(
+              "td",
+              "summary-avg-cell",
+              Number.isFinite(summaryCell?.percentage)
+                ? `${summaryCell.percentage.toFixed(1)}%`
+                : "—",
+            ),
+          );
+        }
         tbody.append(row);
       }
       const average = make("tr", "overall-average-row");
       average.append(make("th", "", "Average"));
-      for (let i = 1; i < columns.length; i += 1) average.append(make("td"));
-      average.append(
-        make(
-          "th",
-          "",
-          Number.isFinite(snapshot.overall_average)
-            ? `${snapshot.overall_average.toFixed(1)}%`
-            : "—",
-        ),
-      );
+      if (summaryColumns.length) {
+        for (let i = 0; i < columns.length; i += 1) average.append(make("td"));
+        summaryColumns.forEach((summaryColumn, index) => {
+          const colAvg = snapshot.summary_averages?.[summaryColumn.key];
+          const isLast = index === summaryColumns.length - 1;
+          if (isLast) {
+            const finalAvg = Number.isFinite(colAvg)
+              ? colAvg
+              : snapshot.overall_average;
+            average.append(
+              make(
+                "th",
+                "summary-avg-cell",
+                Number.isFinite(finalAvg) ? `${finalAvg.toFixed(1)}%` : "—",
+              ),
+            );
+          } else if (Number.isFinite(colAvg)) {
+            average.append(make("th", "summary-avg-cell", `${colAvg.toFixed(1)}%`));
+          } else {
+            average.append(make("td"));
+          }
+        });
+      } else {
+        for (let i = 1; i < columns.length; i += 1) average.append(make("td"));
+        average.append(
+          make(
+            "th",
+            "",
+            Number.isFinite(snapshot.overall_average)
+              ? `${snapshot.overall_average.toFixed(1)}%`
+              : "—",
+          ),
+        );
+      }
       tbody.append(average);
       table.append(thead, tbody);
       wrapper.append(table);
@@ -157,7 +218,8 @@ window.StudentReportSnapshot = {
         make(
           "p",
           "report-note",
-          "Overall average is the simple average of available subject assessment percentages. No school-specific weighting or pass threshold is applied.",
+          snapshot.grade_note ||
+            "Overall average is the simple average of available subject assessment percentages. No school-specific weighting or pass threshold is applied.",
         ),
       );
     }

@@ -57,7 +57,7 @@
                   class="profile-avatar"
                   src="/icons/student-avatar-default.svg"
                   alt="Profile photo"
-                  onerror="this.onerror = null; this.src = '/icons/student-avatar-default.svg';"
+                  data-fallback-src="/icons/student-avatar-default.svg"
                 />
 
                 <div class="avatar-upload-actions" id="profilePhotoActions">
@@ -152,7 +152,9 @@
                 <button
                   type="button"
                   class="toggle-password"
-                  onclick="togglePassword('currentPassword', this)"
+                  data-toggle-password="currentPassword"
+                  aria-label="Show password"
+                  aria-pressed="false"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -186,7 +188,9 @@
                 <button
                   type="button"
                   class="toggle-password"
-                  onclick="togglePassword('newPassword', this)"
+                  data-toggle-password="newPassword"
+                  aria-label="Show password"
+                  aria-pressed="false"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -220,7 +224,9 @@
                 <button
                   type="button"
                   class="toggle-password"
-                  onclick="togglePassword('confirmPassword', this)"
+                  data-toggle-password="confirmPassword"
+                  aria-label="Show password"
+                  aria-pressed="false"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"

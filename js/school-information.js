@@ -1,6 +1,8 @@
 const SCHOOL_INFORMATION_CACHE_PAGE = "school-information";
 const DEFAULT_SCHOOL_INFORMATION_LOGO = "/icons/school-avatar-default.svg";
 let schoolInformationUser = null;
+let schoolInformationChannel = null;
+let schoolInformationChannelKey = "";
 
 
 async function checkStudentAccess() {
@@ -140,10 +142,11 @@ function setSchoolInformationRefreshState(isRefreshing) {
 
 async function loadSchoolProfile(options = {}) {
   const refresh = options.refresh === true;
+  const forceFetch = refresh || options.forceFetch === true;
   if (refresh) setSchoolInformationRefreshState(true);
 
   try {
-    if (refresh) await window.getAuthContext?.(true);
+    if (forceFetch) await window.getAuthContext?.(true);
     const user = schoolInformationUser;
     if (!user) {
       window.studentPageCache?.clearLast(SCHOOL_INFORMATION_CACHE_PAGE);
@@ -157,7 +160,7 @@ async function loadSchoolProfile(options = {}) {
     }
 
     const cached = window.studentPageCache?.read(SCHOOL_INFORMATION_CACHE_PAGE, user.id);
-    if (!refresh && cached?.data?.schoolId === schoolId) {
+    if (!forceFetch && cached?.data?.schoolId === schoolId) {
       renderSchoolInformation(cached.data);
       return true;
     }
@@ -188,6 +191,85 @@ async function loadSchoolProfile(options = {}) {
   } finally {
     if (refresh) await window.finishStudentRefreshButton?.("refreshSchoolInformation");
   }
+}
+
+function subscribeToSchoolInformationChanges(userId, schoolId) {
+  const client = window.supabaseClient;
+  if (!client || !userId || !schoolId || typeof client.channel !== "function") return;
+  const channelKey = `${userId}:${schoolId}`;
+  if (schoolInformationChannel && schoolInformationChannelKey === channelKey) return;
+  if (schoolInformationChannel) void client.removeChannel(schoolInformationChannel);
+
+  schoolInformationChannelKey = channelKey;
+  const refreshAccessState = async () => {
+    try {
+      window.clearSupabaseReadCache?.();
+      window.clearAuthContext?.();
+      const access = await checkStudentAccess();
+      schoolInformationUser = access.user;
+      const view = document.getElementById("schoolInformationView");
+      const page = document.getElementById("schoolInformationPage");
+      if (access.isGraduatedStudent) {
+        page?.classList.add("graduated-school-access");
+        if (view) view.hidden = true;
+        window.studentPageCache?.clearLast(SCHOOL_INFORMATION_CACHE_PAGE);
+        showSchoolInformationMessage(
+          "School Information is unavailable because your enrollment is marked as graduated or transferred. Contact your school administrator if you think this is a mistake.",
+        );
+        return;
+      }
+      const nextSchoolId = access.profile?.school_id;
+      if (!nextSchoolId) {
+        if (view) view.hidden = true;
+        window.studentPageCache?.clearLast(SCHOOL_INFORMATION_CACHE_PAGE);
+        showSchoolInformationMessage("Your account is not linked to a school.", "error");
+        return;
+      }
+      page?.classList.remove("graduated-school-access");
+      if (nextSchoolId !== schoolId) {
+        subscribeToSchoolInformationChanges(access.user.id, nextSchoolId);
+      }
+      const loaded = await loadSchoolProfile({ schoolId: nextSchoolId, forceFetch: true });
+      if (view) view.hidden = !loaded;
+    } catch (error) {
+      showSchoolInformationMessage(schoolInformationErrorMessage(error), "error");
+    }
+  };
+
+  schoolInformationChannel = client
+    .channel(`student-school-information:${channelKey}`)
+    .on("postgres_changes", {
+      event: "UPDATE",
+      schema: "public",
+      table: "schools",
+      filter: `id=eq.${schoolId}`,
+    }, () => {
+      window.clearSupabaseReadCache?.();
+      void loadSchoolProfile({ schoolId, forceFetch: true });
+    })
+    .on("postgres_changes", {
+      event: "UPDATE",
+      schema: "public",
+      table: "profiles",
+      filter: `id=eq.${userId}`,
+    }, refreshAccessState)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "student_enrollments",
+      filter: `student_id=eq.${userId}`,
+    }, refreshAccessState)
+    .subscribe((status, error) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.warn("School information live updates are unavailable:", error || status);
+      }
+    });
+
+  window.addEventListener("pagehide", () => {
+    if (schoolInformationChannel) void client.removeChannel(schoolInformationChannel);
+    schoolInformationChannel = null;
+    schoolInformationChannelKey = "";
+  }, { once: true });
 }
 
 function setText(id, val) {
@@ -273,5 +355,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (loader) loader.style.display = "none";
   if (view) view.hidden = !loaded;
+  if (access.profile?.school_id) {
+    subscribeToSchoolInformationChanges(access.user.id, access.profile.school_id);
+  }
 
 });

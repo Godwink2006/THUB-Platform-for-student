@@ -73,10 +73,11 @@ test("production frontend pins Supabase JS and escapes high-risk rendered data",
   const assertions = [
     ["js/notifications.js", /escapeHTML\(item\.title/],
     ["js/notifications.js", /escapeHTML\(item\.message/],
-    ["js/students.js", /escapeHTML\(profile\.full_name/],
-    ["js/teachers.js", /escapeHTML\(profile\.email/],
-    ["js/payment.js", /escapeHTML\(itemName\)/],
-    ["js/enrollment.js", /escapeHtml\(err\.message/],
+    ["js/books.js", /escapeHtml\(book\.title\)/],
+    ["js/books.js", /escapeHtml\(borrowerName\)/],
+    ["js/dashboard.js", /escapeStudentHtml\(item\.title/],
+    ["js/my-attendance.js", /escapeHTML\(dateStr\)/],
+    ["js/my-grades.js", /escapeHTML\(subjectName\)/],
   ];
   for (const [relativeFile, pattern] of assertions) {
     const source = await readFile(path.join(projectRoot, relativeFile), "utf8");

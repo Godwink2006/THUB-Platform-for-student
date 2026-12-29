@@ -105,6 +105,15 @@ function isLoginPage() {
   );
 }
 
+function isLegalPage() {
+  const path = window.location.pathname.toLowerCase();
+  return path.endsWith("/legal.html") || path.endsWith("legal.html");
+}
+
+function isPublicPage() {
+  return isLoginPage() || isLegalPage();
+}
+
 let bodyScrollLockedByModal = false;
 let bodyOverflowBeforeModalLock = "";
 
@@ -413,7 +422,7 @@ window.forceLogout = async function () {
   }
 };
 async function checkPageAccess() {
-  if (isLoginPage()) return true;
+  if (isPublicPage()) return true;
 
   if (!window.supabaseClient) {
     window.location.replace("/index.html?error=service_unavailable");
@@ -504,7 +513,7 @@ function syncStudentBottomNavActiveLink(urlOrPath = window.location.pathname) {
 }
 
 function ensureStudentBottomNavigation() {
-  if (isLoginPage() || document.querySelector(".student-bottom-nav")) return;
+  if (isPublicPage() || document.querySelector(".student-bottom-nav")) return;
 
   document.body.classList.add("student-app-page");
 
@@ -749,6 +758,7 @@ let studentNotificationBadgeChannel = null;
 let notificationBadgeRefreshTimer = null;
 
 async function initStudentNotificationBadge() {
+  if (isPublicPage()) return;
   const authContext = await window.getAuthContext();
   const user = authContext?.user;
   if (!user || !window.supabaseClient) return;
@@ -866,13 +876,13 @@ window.addEventListener("pageshow", async (event) => {
       }
     }
 
-    if (!isLoginPage() && !user) {
+    if (!isPublicPage() && !user) {
       await window.forceLogout();
       return;
     }
 
     if (
-      !isLoginPage() &&
+      !isPublicPage() &&
       (!profile ||
         String(profile.role || "").trim().toLowerCase() !== "student" ||
         String(profile.status || "").trim().toLowerCase() !== "active")
@@ -881,7 +891,7 @@ window.addEventListener("pageshow", async (event) => {
       return;
     }
 
-    if (!isLoginPage()) void refreshStudentNotificationBadge(user?.id);
+    if (!isPublicPage()) void refreshStudentNotificationBadge(user?.id);
   }
 });
 
@@ -895,23 +905,26 @@ window.addEventListener("pageshow", async (event) => {
   const path = window.location.pathname.toLowerCase();
   const isLogin =
     path.endsWith("index.html") || path === "/" || path.endsWith("/login.html");
+  const isPublic = isLogin || path.endsWith("/legal.html") || path.endsWith("legal.html");
 
   if (!window.supabaseClient) {
     console.error("Supabase client not initialized in window.supabaseClient");
-    if (!isLogin)
+    if (!isPublic)
       window.location.replace("/index.html?error=service_unavailable");
     return;
   }
 
-  if (!isLogin) {
+  if (!isPublic) {
     const accessAllowed = await checkPageAccess();
     if (accessAllowed) {
       document.documentElement.classList.remove("auth-pending");
     }
+  } else {
+    document.documentElement.classList.remove("auth-pending");
   }
 
   window.supabaseClient.auth.onAuthStateChange((event) => {
-    if (event === "SIGNED_OUT" && !isLogin) {
+    if (event === "SIGNED_OUT" && !isPublic) {
       window.clearAuthContext?.();
       window.location.replace("/index.html");
       return;
@@ -929,11 +942,12 @@ window.initAuthListener = async function (supabase) {
   const path = window.location.pathname.toLowerCase();
   const isLogin =
     path.endsWith("index.html") || path === "/" || path.endsWith("/login.html");
+  const isPublic = isLogin || path.endsWith("/legal.html") || path.endsWith("legal.html");
 
   const authCtx = await window.getAuthContext();
   const user = authCtx?.user;
 
-  if (!isLogin && !authCtx?.authError && !authCtx?.profileError) {
+  if (!isPublic && !authCtx?.authError && !authCtx?.profileError) {
     if (!user || !authCtx.profile ||
       String(authCtx.profile.role || "").trim().toLowerCase() !== "student" ||
       String(authCtx.profile.status || "").trim().toLowerCase() !== "active") {
@@ -943,7 +957,7 @@ window.initAuthListener = async function (supabase) {
   }
 
   supabase.auth.onAuthStateChange((event) => {
-    if (event === "SIGNED_OUT" && !isLogin) {
+    if (event === "SIGNED_OUT" && !isPublic) {
       window.clearAuthContext?.();
       window.location.replace("/index.html");
       return;
@@ -1388,3 +1402,105 @@ if (document.readyState === "loading") {
 } else {
   initializeStudentPhotoViewer();
 }
+
+(function installCspSafeUiHandlers() {
+  if (typeof document === "undefined" || window.__cspSafeUiHandlersBound) return;
+  window.__cspSafeUiHandlersBound = true;
+
+  function navigateSafely(targetPath) {
+    const trimmed = typeof targetPath === "string" ? targetPath.trim() : "";
+    if (
+      !trimmed ||
+      trimmed.startsWith("//") ||
+      !/^[a-z0-9._/-]+\.html(?:\?[a-z0-9._=&%/-]+)?(?:#[a-z0-9._/-]+)?$/i.test(trimmed)
+    ) {
+      return;
+    }
+    window.location.href = trimmed;
+  }
+
+  document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+
+    const navTrigger = target.closest("[data-nav], [data-nav-fallback]");
+    if (navTrigger) {
+      const explicitTarget = navTrigger.dataset.nav;
+      if (explicitTarget) {
+        navigateSafely(explicitTarget);
+        return;
+      }
+      const referrerMatch = navTrigger.dataset.navReferrer || "";
+      const fallback = navTrigger.dataset.navFallback || "";
+      const dest =
+        referrerMatch && document.referrer.includes(referrerMatch)
+          ? referrerMatch
+          : fallback;
+      navigateSafely(dest);
+      return;
+    }
+
+    if (target.closest("[data-print-page]")) {
+      window.print();
+      return;
+    }
+
+    const passwordBtn = target.closest("[data-toggle-password]");
+    if (passwordBtn) {
+      const inputId = passwordBtn.dataset.togglePassword;
+      const input = inputId ? document.getElementById(inputId) : null;
+      if (!input) return;
+      const wasVisible = input.type === "text";
+      input.type = wasVisible ? "password" : "text";
+      if (passwordBtn.hasAttribute("aria-pressed")) {
+        passwordBtn.setAttribute("aria-pressed", String(!wasVisible));
+        passwordBtn.setAttribute(
+          "aria-label",
+          wasVisible ? "Show password" : "Hide password",
+        );
+      }
+    }
+  });
+
+  document.addEventListener("input", (event) => {
+    const target = event.target;
+    if (
+      target instanceof HTMLInputElement &&
+      target.hasAttribute("data-no-negative") &&
+      target.value.startsWith("-")
+    ) {
+      target.value = "";
+    }
+  });
+
+  document.addEventListener(
+    "error",
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLImageElement)) return;
+
+      if (target.hasAttribute("data-hide-show-next")) {
+        target.hidden = true;
+        if (target.nextElementSibling) {
+          target.nextElementSibling.hidden = false;
+        }
+        return;
+      }
+
+      if (target.hasAttribute("data-fallback-avatar")) {
+        target.removeAttribute("data-fallback-avatar");
+        if (window.DEFAULT_PROFILE_AVATAR) {
+          target.src = window.DEFAULT_PROFILE_AVATAR;
+        }
+        return;
+      }
+
+      const fallbackSrc = target.dataset.fallbackSrc;
+      if (fallbackSrc) {
+        target.removeAttribute("data-fallback-src");
+        target.src = fallbackSrc;
+      }
+    },
+    true,
+  );
+})();
