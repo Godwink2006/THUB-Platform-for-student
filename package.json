@@ -11,6 +11,6 @@
     "supabase:new-migration": "supabase migration new"
   },
   "devDependencies": {
-    "supabase": "2.121.0"
+    "supabase": "3.8.0"
   }
 }
