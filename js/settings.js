@@ -470,7 +470,13 @@ async function clearCurrentBrowserData() {
   confirmButton.textContent = "Logging out…";
   if (cancelButton) cancelButton.disabled = true;
 
-  await window.clearDevicePushSubscription?.();
+  try {
+    if (window.supabaseClient) {
+      await window.disablePushNotificationsForCurrentUser?.(window.supabaseClient);
+    }
+  } catch (error) {
+    console.warn("Could not turn off push notifications before log out:", error);
+  }
   window.clearAuthContext?.();
   await window.studentPageCache?.clearAll();
 

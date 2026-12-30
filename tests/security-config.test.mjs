@@ -105,6 +105,7 @@ test(".assetsignore, Dependabot, and GitHub CI workflow are present and exclude 
   assert.match(ci, /tests\/security-config\.test\.mjs/);
   assert.match(ci, /tests\/student-report-snapshot\.test\.mjs/);
   assert.match(ci, /tests\/historical-records\.test\.mjs/);
+  assert.match(ci, /tests\/logout-push-cleanup\.test\.mjs/);
 });
 
 test("HTML pages and JS templates contain no inline scripts or inline event handler attributes", async () => {

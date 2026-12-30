@@ -361,42 +361,134 @@ window.loadTransferredStudentIdentitySnapshots = async function (studentIds) {
   return snapshots;
 };
 
-window.clearDevicePushSubscription = async function () {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+function racePushCleanupTimeout(task, ms = 3500) {
+  let timerId;
+  const timeout = new Promise((resolve) => {
+    timerId = setTimeout(() => resolve(null), ms);
+  });
+  return Promise.race([Promise.resolve(task), timeout]).finally(() =>
+    clearTimeout(timerId),
+  );
+}
 
-  try {
-    const registration =
-      (await navigator.serviceWorker.getRegistration("/service-worker.js")) ||
-      (await navigator.serviceWorker.getRegistration());
-    if (!registration?.pushManager) return;
-
-    const subscription = await registration.pushManager.getSubscription();
-    if (!subscription) return;
-
-    if (window.supabaseClient) {
-      try {
-        const authCtx = await window.getAuthContext?.();
-        const userId = authCtx?.user?.id;
-        if (userId) {
-          await window.supabaseClient
-            .from("push_subscriptions")
-            .delete()
-            .eq("user_id", userId)
-            .eq("endpoint", subscription.endpoint);
-        }
-      } catch (dbError) {
-        console.warn("Could not remove push subscription from database on logout:", dbError);
-      }
-    }
-
-    await subscription.unsubscribe();
-  } catch (error) {
-    console.warn("Could not clear browser push subscription on logout:", error);
+window.disablePushNotificationsForCurrentUser = async function (
+  client = window.supabaseClient,
+) {
+  const summary = { removedCount: 0, unsubscribedCount: 0 };
+  if (typeof navigator === "undefined" || !navigator.serviceWorker || !client) {
+    return summary;
   }
+
+  let userId = null;
+  if (typeof client.auth?.getSession === "function") {
+    try {
+      const sessionRes = await racePushCleanupTimeout(client.auth.getSession());
+      userId = sessionRes?.data?.session?.user?.id || null;
+    } catch {
+      userId = null;
+    }
+  }
+  if (!userId && typeof client.auth?.getUser === "function") {
+    try {
+      const userRes = await racePushCleanupTimeout(client.auth.getUser());
+      userId = userRes?.data?.user?.id || null;
+    } catch {
+      userId = null;
+    }
+  }
+  if (!userId) {
+    try {
+      userId = (await racePushCleanupTimeout(window.getAuthContext?.()))?.user?.id || null;
+    } catch {
+      userId = null;
+    }
+  }
+
+  let registrations = [];
+  try {
+    if (typeof navigator.serviceWorker.getRegistrations === "function") {
+      registrations =
+        (await racePushCleanupTimeout(navigator.serviceWorker.getRegistrations())) || [];
+    }
+    if (
+      !registrations.length &&
+      typeof navigator.serviceWorker.getRegistration === "function"
+    ) {
+      const single =
+        (await racePushCleanupTimeout(
+          navigator.serviceWorker.getRegistration("/service-worker.js"),
+        )) ||
+        (await racePushCleanupTimeout(navigator.serviceWorker.getRegistration()));
+      if (single) registrations = [single];
+    }
+  } catch (error) {
+    console.warn("Could not inspect service worker registrations on sign-out:", error);
+    return summary;
+  }
+
+  const subscriptions = [];
+  for (const registration of registrations) {
+    if (!registration?.pushManager?.getSubscription) continue;
+    try {
+      const subscription = await racePushCleanupTimeout(
+        registration.pushManager.getSubscription(),
+      );
+      if (subscription?.endpoint) {
+        subscriptions.push(subscription);
+      }
+    } catch (error) {
+      console.warn("Could not read push subscription on sign-out:", error);
+    }
+  }
+
+  if (!subscriptions.length) return summary;
+
+  const endpoints = [
+    ...new Set(subscriptions.map((item) => item.endpoint).filter(Boolean)),
+  ];
+  if (userId && endpoints.length && typeof client.from === "function") {
+    try {
+      const deleteResult = await racePushCleanupTimeout(
+        client
+          .from("push_subscriptions")
+          .delete()
+          .eq("user_id", userId)
+          .in("endpoint", endpoints),
+      );
+      if (deleteResult?.error) {
+        console.warn("Could not remove push subscription from database on logout:", deleteResult.error);
+      } else if (deleteResult) {
+        summary.removedCount = endpoints.length;
+      }
+    } catch (dbError) {
+      console.warn("Could not remove push subscription from database on logout:", dbError);
+    }
+  }
+
+  for (const subscription of subscriptions) {
+    try {
+      if (typeof subscription.unsubscribe === "function") {
+        const unsubscribed = await racePushCleanupTimeout(subscription.unsubscribe());
+        if (unsubscribed) summary.unsubscribedCount += 1;
+      }
+    } catch (error) {
+      console.warn("Could not clear browser push subscription on logout:", error);
+    }
+  }
+
+  return summary;
 };
 
+window.clearDevicePushSubscription = window.disablePushNotificationsForCurrentUser;
+
 window.forceLogout = async function () {
-  await window.clearDevicePushSubscription?.();
+  if (window.supabaseClient) {
+    try {
+      await window.disablePushNotificationsForCurrentUser?.(window.supabaseClient);
+    } catch (e) {
+      console.warn("Push cleanup error ignored:", e);
+    }
+  }
   window.clearAuthContext?.();
   await window.studentPageCache?.clearAll();
   try {

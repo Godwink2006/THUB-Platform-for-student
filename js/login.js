@@ -32,18 +32,21 @@ async function redirectIfAlreadySignedIn() {
     if (profileError) throw profileError;
 
     if (!profile) {
+      await window.disablePushNotificationsForCurrentUser?.(client);
       await client.auth.signOut();
       showToast("We couldn't find a student profile for this account. Contact your school administrator.", "error");
       return;
     }
 
     if (String(profile.role || "").trim().toLowerCase() !== "student") {
+      await window.disablePushNotificationsForCurrentUser?.(client);
       await client.auth.signOut();
       showToast("This sign-in page is for student accounts. Use the login for your account type.", "error");
       return;
     }
 
     if (String(profile.status || "").trim().toLowerCase() !== "active") {
+      await window.disablePushNotificationsForCurrentUser?.(client);
       await client.auth.signOut();
       showToast("Your student account is inactive. Contact your school administrator.", "error");
       return;
@@ -104,6 +107,7 @@ form.addEventListener("submit", async (e) => {
     }
 
     if (!profile) {
+      await window.disablePushNotificationsForCurrentUser?.(window.supabaseClient);
       await window.supabaseClient.auth.signOut();
       throw new Error(
         "We couldn't load your student profile. Contact your school administrator to check your account.",
@@ -111,11 +115,13 @@ form.addEventListener("submit", async (e) => {
     }
 
     if (String(profile.role || "").trim().toLowerCase() !== "student") {
+      await window.disablePushNotificationsForCurrentUser?.(window.supabaseClient);
       await window.supabaseClient.auth.signOut();
       throw new Error("This app is for student accounts. Sign in with a student account.");
     }
 
     if (String(profile.status || "").trim().toLowerCase() !== "active") {
+      await window.disablePushNotificationsForCurrentUser?.(window.supabaseClient);
       await window.supabaseClient.auth.signOut();
       throw new Error(
         "Your student account is inactive. Contact your school administrator.",

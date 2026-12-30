@@ -84,6 +84,9 @@ async function loadStudentDashboard(options = {}) {
       String(profile?.role || "").trim().toLowerCase() !== "student" ||
       String(profile?.status || "").trim().toLowerCase() !== "active"
     ) {
+      await window.disablePushNotificationsForCurrentUser?.(client);
+      window.clearAuthContext?.();
+      await window.studentPageCache?.clearAll();
       await client.auth.signOut();
       window.location.replace("/index.html");
       return;

@@ -43,6 +43,7 @@ jobs:
             tests/security-config.test.mjs \
             tests/student-report-snapshot.test.mjs \
             tests/historical-records.test.mjs \
+            tests/logout-push-cleanup.test.mjs \
             tests/attendance-author.test.mjs \
             tests/modal-scroll-lock.test.mjs \
             tests/workflow.integration.test.mjs
