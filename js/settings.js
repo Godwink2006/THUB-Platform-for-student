@@ -231,8 +231,8 @@ async function initPushNotificationSetup() {
       setStatus(statusOverride.message, statusOverride.state);
     } else {
       setStatus(isEnabled
-        ? "Notifications are on for this device. Updates will arrive here."
-        : "Notifications are off on this device.", isEnabled ? "success" : "");
+        ? "Notifications are on for this device. Updates will arrive here. Tip: Turn them off before logging out on a shared device."
+        : "Notifications are off on this device. Turn them off before logging out on shared devices.", isEnabled ? "success" : "");
     }
   };
 
@@ -351,7 +351,10 @@ async function initPushNotificationSetup() {
           }
 
           isEnabled = true;
-          statusOverride = { message: "Push notifications are on for this device.", state: "success" };
+          statusOverride = {
+            message: "Push notifications are on for this device. Tip: Turn them off before logging out on a shared device.",
+            state: "success",
+          };
         } else {
           statusOverride = { message: "Permission was not granted. Notifications are still off.", state: "error" };
         }

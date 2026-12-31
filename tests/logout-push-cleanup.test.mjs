@@ -17,6 +17,8 @@ test("logout paths disable push notifications before signing out and clean up su
   ]);
 
   assert.match(settingsHtml, /Push notifications on this device will be turned off/i);
+  assert.match(settingsHtml, /before logging out (?:on|of) a shared device/i);
+  assert.match(settingsJs, /before logging out/i);
 
   const clearIdx = settingsJs.indexOf("async function clearCurrentBrowserData()");
   const disableInClearIdx = settingsJs.indexOf("disablePushNotificationsForCurrentUser", clearIdx);
