@@ -46,4 +46,5 @@ jobs:
             tests/logout-push-cleanup.test.mjs \
             tests/attendance-author.test.mjs \
             tests/modal-scroll-lock.test.mjs \
+            tests/platform-branding.test.mjs \
             tests/workflow.integration.test.mjs

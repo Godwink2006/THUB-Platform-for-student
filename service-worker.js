@@ -1,3 +1,19 @@
+const PLATFORM_CONFIG_CACHE_NAME = "thub-platform-config-v1";
+const PLATFORM_CONFIG_CACHE_PATH = "/__platform-runtime-config.json";
+
+async function resolveCachedPlatformName() {
+  try {
+    if (typeof caches === "undefined") return "";
+    const cache = await caches.open(PLATFORM_CONFIG_CACHE_NAME);
+    const response = await cache.match(PLATFORM_CONFIG_CACHE_PATH);
+    if (!response) return "";
+    const data = await response.json();
+    return typeof data?.platform_name === "string" ? data.platform_name.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
 self.addEventListener("push", (event) => {
   let payload = {};
   try {
@@ -6,7 +22,6 @@ self.addEventListener("push", (event) => {
     payload = { body: event.data?.text() || "You have a new notification." };
   }
 
-  const title = payload.title || "T-HUB";
   const options = {
     body: payload.body || payload.message || "You have a new notification.",
     icon: "/icons/app-icon-192.png",
@@ -14,7 +29,13 @@ self.addEventListener("push", (event) => {
     data: { url: payload.url || "/html/notifications.html" },
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil((async () => {
+    const cachedName = payload.title || payload.platform_name
+      ? ""
+      : await resolveCachedPlatformName();
+    const title = payload.title || payload.platform_name || cachedName || "T-HUB Platform";
+    await self.registration.showNotification(title, options);
+  })());
 });
 
 self.addEventListener("notificationclick", (event) => {

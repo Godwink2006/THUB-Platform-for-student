@@ -12,6 +12,18 @@
     if (savedTheme === "dark") {
       root.classList.add("app-dark");
     }
+    var cachedPlatformName = String(
+      localStorage.getItem("thubPlatformName") || "",
+    ).trim();
+    if (cachedPlatformName) {
+      var titleEl = document.querySelector("title[data-platform-title]");
+      var titleTpl = titleEl && titleEl.getAttribute("data-platform-title");
+      if (titleTpl) {
+        document.title = titleTpl.replace(/\{platform\}/g, function () {
+          return cachedPlatformName;
+        });
+      }
+    }
   } catch (e) {
     // Ignore storage access errors.
   }

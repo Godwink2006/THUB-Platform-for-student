@@ -21,6 +21,37 @@
     const fromParam = (params.get("from") || "").trim().toLowerCase();
 
     try {
+      const runtimeCfg = window.getPlatformRuntimeConfig
+        ? await window.getPlatformRuntimeConfig()
+        : null;
+      if (runtimeCfg) {
+        const versionEl = document.getElementById("legalNoticeVersion");
+        const maxUploadEl = document.getElementById("legalMaxUploadLabel");
+        const supportSummary = [
+          runtimeCfg.support_email,
+          runtimeCfg.support_phone,
+          runtimeCfg.support_hours,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        if (supportEl && supportSummary) {
+          supportEl.textContent = supportSummary;
+        }
+        if (versionEl && runtimeCfg.legal_notice_version) {
+          versionEl.textContent = `Beta Pilot · v${runtimeCfg.legal_notice_version}`;
+        }
+        if (maxUploadEl && runtimeCfg.default_max_upload_mb) {
+          maxUploadEl.textContent = `${runtimeCfg.default_max_upload_mb} MB`;
+        }
+        if (typeof window.applyPlatformBrandingToDocument === "function") {
+          window.applyPlatformBrandingToDocument(runtimeCfg.platform_name);
+        } else {
+          document.querySelectorAll("[data-platform-name]").forEach((el) => {
+            el.textContent = runtimeCfg.platform_name || "T-HUB Platform";
+          });
+        }
+      }
+
       const authCtx = await window.getAuthContext?.();
       if (authCtx?.user && authCtx?.profile) {
         if (backLink && backLabel) {
@@ -44,7 +75,7 @@
             if (sigSchoolEl) sigSchoolEl.textContent = schoolName;
           }
 
-          if (supportEl && school?.email) {
+          if (supportEl && !supportEl.textContent?.includes("@") && school?.email) {
             supportEl.textContent = school.email;
           }
         }
