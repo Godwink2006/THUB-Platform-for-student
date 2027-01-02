@@ -634,7 +634,12 @@ function ensureStudentBottomNavigation() {
     `)
     .join("");
 
-  document.body.append(nav);
+  const toastContainer = document.getElementById("toastContainer");
+  if (toastContainer && toastContainer.parentElement === document.body) {
+    toastContainer.before(nav);
+  } else {
+    document.body.append(nav);
+  }
   const cachedSessionUserId = getCachedSessionUserId();
   if (cachedSessionUserId) {
     try {

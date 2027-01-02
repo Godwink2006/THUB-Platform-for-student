@@ -29,6 +29,11 @@ html.thub-student-shell body {
   padding-bottom: 24px;
 }
 
+.student-bottom-nav,
+.student-bottom-nav * {
+  box-sizing: border-box;
+}
+
 .student-bottom-nav {
   position: fixed;
   left: 50%;
@@ -36,7 +41,7 @@ html.thub-student-shell body {
   transform: translateX(-50%);
   z-index: 1000;
   width: 100%;
-  max-width: 680px;
+  max-width: 620px;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: stretch;
@@ -44,7 +49,7 @@ html.thub-student-shell body {
   padding: 7px 10px calc(7px + env(safe-area-inset-bottom));
   border-top: 1px solid #e4eaf2;
   background: rgb(255 255 255 / 96%);
-  box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.08);
+  box-shadow: none;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
@@ -63,7 +68,6 @@ html.thub-student-shell body {
   color: #697b96;
   font-family: "Poppins", system-ui, sans-serif;
   text-decoration: none;
-  transition: color 160ms ease, background 160ms ease, transform 160ms ease;
 }
 
 .student-bottom-nav__link i {
@@ -118,18 +122,14 @@ body.app-dark .student-bottom-nav__badge:not([hidden]) {
   outline-offset: -2px;
 }
 
-.student-bottom-nav__link:active {
-  transform: scale(0.96);
-}
-
 body.app-dark .student-bottom-nav {
-  border-color: rgba(63, 63, 70, 0.85);
-  background: rgba(20, 20, 23, 0.94);
-  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.38);
+  border-color: #333;
+  background: #222;
+  box-shadow: none;
 }
 
 body.app-dark .student-bottom-nav__link {
-  color: #a1a1aa;
+  color: #777;
 }
 
 body.app-dark .student-bottom-nav__link:hover {
@@ -138,7 +138,7 @@ body.app-dark .student-bottom-nav__link:hover {
 }
 
 body.app-dark .student-bottom-nav__link.is-active {
-  background: rgba(37, 99, 235, 0.22);
+  background: #333;
   color: #93c5fd;
 }
 
@@ -157,64 +157,25 @@ body.app-dark .student-bottom-nav__link.is-active {
   }
 }
 
-@media screen and (orientation: landscape) and (max-height: 540px) {
+@media screen and (min-width: 768px) {
   body.student-app-page,
   html.thub-student-shell body {
-    padding-bottom: calc(64px + env(safe-area-inset-bottom));
-  }
-
-  .student-bottom-nav {
-    max-width: none;
-    padding: 4px max(10px, env(safe-area-inset-left)) calc(4px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-right));
-  }
-
-  .student-bottom-nav__link {
-    flex-direction: row;
-    gap: 6px;
-    min-height: 40px;
-    padding: 0 6px;
-    border-radius: 16px;
-  }
-
-  .student-bottom-nav__link i {
-    font-size: 0.94rem;
-  }
-
-  .student-bottom-nav__link > span:last-child {
-    font-size: clamp(0.64rem, 1.6vw, 0.74rem);
-  }
-
-  .student-bottom-nav__badge:not([hidden]) {
-    position: static;
-    order: 3;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
-    border: none;
-    font-size: 0.62rem;
-  }
-}
-
-@media screen and (min-width: 768px) and (min-height: 541px) {
-  body.student-app-page,
-  html.thub-student-shell body {
-    padding-bottom: calc(108px + env(safe-area-inset-bottom));
+    padding-bottom: calc(114px + env(safe-area-inset-bottom));
   }
 
   .student-bottom-nav {
     bottom: 16px;
     width: calc(100% - 32px);
-    max-width: 680px;
     padding: 7px 12px;
     border: 1px solid #dbe4f0;
     border-radius: 26px;
-    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+    box-shadow: none;
   }
 
   body.app-dark .student-bottom-nav {
     border-color: #333;
-    background: rgba(24, 24, 27, 0.94);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+    background: #222;
+    box-shadow: none;
   }
 }
 
