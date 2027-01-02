@@ -32,13 +32,13 @@ html.thub-student-shell body {
   view-transition-name: student-bottom-nav;
   position: fixed;
   z-index: 1000;
-  left: 50%;
+  left: 0;
   bottom: 0;
-  width: min(100%, 720px);
+  width: 100%;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  transform: translateX(-50%);
-  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  column-gap: 4px;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
   border-top: 1px solid rgba(148, 163, 184, 0.22);
   background: rgba(255, 255, 255, 0.94);
   box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.1);
@@ -50,23 +50,32 @@ html.thub-student-shell body {
   position: relative;
   display: flex;
   min-width: 0;
-  min-height: 52px;
+  min-height: 50px;
+  padding: 4px 2px;
   align-items: center;
   justify-content: center;
   flex-direction: column;
   gap: 4px;
-  border-radius: 20px;
+  border-radius: 16px;
   color: #64748b;
   font-family: "Poppins", system-ui, sans-serif;
   font-size: 0.68rem;
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.05;
   text-decoration: none;
   transition: color 160ms ease, background 160ms ease, transform 160ms ease;
 }
 
 .student-bottom-nav__link i {
-  font-size: 1.15rem;
+  font-size: 1.12rem;
+  flex-shrink: 0;
+}
+
+.student-bottom-nav__link > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .student-bottom-nav__badge:not([hidden]) {
@@ -78,7 +87,7 @@ html.thub-student-shell body {
   box-sizing: border-box;
   min-width: 18px;
   height: 18px;
-  padding: 0 3px;
+  padding: 0 4px;
   border: 2px solid #fff;
   border-radius: 20px;
   background: #ef4444;
@@ -90,7 +99,7 @@ html.thub-student-shell body {
 }
 
 body.app-dark .student-bottom-nav__badge:not([hidden]) {
-  border-color: #0f0f0f;
+  border-color: #141417;
   color: #fff;
 }
 
@@ -100,23 +109,128 @@ body.app-dark .student-bottom-nav__badge:not([hidden]) {
   background: #eff6ff;
 }
 
+.student-bottom-nav__link:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: -2px;
+}
+
 .student-bottom-nav__link:active {
   transform: scale(0.96);
 }
 
 body.app-dark .student-bottom-nav {
-  border-color: #2b2b2b;
-  background: rgba(15, 15, 15, 0.94);
+  border-color: rgba(63, 63, 70, 0.85);
+  background: rgba(20, 20, 23, 0.94);
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.38);
 }
 
 body.app-dark .student-bottom-nav__link {
   color: #a1a1aa;
 }
 
-body.app-dark .student-bottom-nav__link:hover,
+body.app-dark .student-bottom-nav__link:hover {
+  background: rgba(148, 163, 184, 0.14);
+  color: #f8fafc;
+}
+
 body.app-dark .student-bottom-nav__link.is-active {
-  background: #2b2b2b;
-  color: #fff;
+  background: rgba(37, 99, 235, 0.22);
+  color: #93c5fd;
+}
+
+@media screen and (max-width: 390px) {
+  .student-bottom-nav {
+    column-gap: 2px;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .student-bottom-nav__link {
+    font-size: 0.61rem;
+    gap: 3px;
+  }
+
+  .student-bottom-nav__link i {
+    font-size: 1.04rem;
+  }
+}
+
+@media screen and (min-width: 721px) {
+  body.student-app-page,
+  html.thub-student-shell body {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  .student-bottom-nav {
+    left: 50%;
+    bottom: 12px;
+    width: min(calc(100% - 32px), 640px);
+    transform: translateX(-50%);
+    padding: 6px 8px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 22px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+  }
+
+  body.app-dark .student-bottom-nav {
+    border-color: rgba(63, 63, 70, 0.9);
+    background: rgba(24, 24, 27, 0.94);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  }
+}
+
+@media screen and (min-width: 860px) {
+  .student-bottom-nav {
+    bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: fit-content;
+    max-width: calc(100% - 48px);
+    border-radius: 999px;
+    padding: 6px;
+  }
+
+  .student-bottom-nav__link {
+    flex: 0 0 auto;
+    flex-direction: row;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+  }
+
+  .student-bottom-nav__link > span:last-child {
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .student-bottom-nav__link i {
+    font-size: 0.98rem;
+  }
+
+  .student-bottom-nav__badge:not([hidden]) {
+    position: static;
+    order: 3;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border: none;
+    font-size: 0.68rem;
+  }
+}
+
+@media print {
+  body.student-app-page,
+  html.thub-student-shell body {
+    padding-bottom: 0 !important;
+  }
+
+  .student-bottom-nav,
+  .thub-nav-progress {
+    display: none !important;
+  }
 }
 
 tbody tr:hover {

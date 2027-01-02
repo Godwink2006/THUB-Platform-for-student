@@ -202,6 +202,7 @@ function setupFeeFilters() {
   fillFeeFilter(yearSelect, "Academic Year", years, {
     includeAllOption: false,
     activeIds: activeYearIds,
+    sortDesc: true,
   });
   fillFeeFilter(classSelect, "Class", classes, {
     includeAllOption: false,
@@ -218,7 +219,7 @@ function setupFeeFilters() {
 
 function fillFeeFilter(select, placeholder, values, optionsConfig = {}) {
   if (!select) return;
-  const { includeAllOption = true, activeIds = new Set() } = optionsConfig;
+  const { includeAllOption = true, activeIds = new Set(), sortDesc = false } = optionsConfig;
   const selectedValue = select.value;
   const hasUserSelected = select.dataset.userSelected === "true";
   const options = window.buildUniqueFilterOptions?.(values) || [];
@@ -232,10 +233,11 @@ function fillFeeFilter(select, placeholder, values, optionsConfig = {}) {
     const aActive = isOptionActive(a);
     const bActive = isOptionActive(b);
     if (aActive !== bActive) return aActive ? -1 : 1;
-    return String(a.label).localeCompare(String(b.label), undefined, {
+    const compare = String(a.label).localeCompare(String(b.label), undefined, {
       numeric: true,
       sensitivity: "base",
     });
+    return sortDesc ? -compare : compare;
   });
 
   select.replaceChildren();
@@ -405,6 +407,43 @@ function renderFeesTable(fees, container) {
   container.innerHTML = html;
 }
 
+function getFeeTime(value) {
+  if (!value) return 0;
+  const timestamp = new Date(value).getTime();
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
+function sortStudentFeesNewestFirst(fees) {
+  return [...(fees || [])].sort((a, b) => {
+    const yearCompare = String(b?.academic_years?.year_label || "").localeCompare(
+      String(a?.academic_years?.year_label || ""),
+      undefined,
+      { numeric: true, sensitivity: "base" },
+    );
+    if (yearCompare !== 0) return yearCompare;
+
+    const semDiff = (getSemesterNumber(b?.terms?.name) || 0) - (getSemesterNumber(a?.terms?.name) || 0);
+    if (semDiff !== 0) return semDiff;
+
+    const createdDiff = getFeeTime(b?.created_at) - getFeeTime(a?.created_at);
+    if (createdDiff !== 0) return createdDiff;
+
+    return String(b?.id || "").localeCompare(String(a?.id || ""), undefined, {
+      numeric: true,
+    });
+  });
+}
+
+function sortStudentTransactionsNewestFirst(transactions) {
+  return [...(transactions || [])].sort((a, b) => {
+    const createdDiff = getFeeTime(b?.created_at) - getFeeTime(a?.created_at);
+    if (createdDiff !== 0) return createdDiff;
+    return String(b?.id || "").localeCompare(String(a?.id || ""), undefined, {
+      numeric: true,
+    });
+  });
+}
+
 function renderSelectedStudentFees() {
   const feesContainer = document.getElementById("studentFeesContainer");
   const txContainer = document.getElementById("paymentTransactionsContainer");
@@ -416,10 +455,12 @@ function renderSelectedStudentFees() {
     semester_number: document.getElementById("filterTerm")?.value || "",
   };
   const semesterNumber = Number(filters.semester_number || 0);
-  const fees = cachedStudentFees.filter((fee) =>
-    (window.filterSelectionMatches?.(filters.academic_year_id, fee.academic_year_id) ?? (!filters.academic_year_id || String(fee.academic_year_id) === String(filters.academic_year_id))) &&
-    (window.filterSelectionMatches?.(filters.class_id, fee.class_id) ?? (!filters.class_id || String(fee.class_id) === String(filters.class_id))) &&
-    (!semesterNumber || getSemesterNumber(fee.terms?.name) === semesterNumber)
+  const fees = sortStudentFeesNewestFirst(
+    cachedStudentFees.filter((fee) =>
+      (window.filterSelectionMatches?.(filters.academic_year_id, fee.academic_year_id) ?? (!filters.academic_year_id || String(fee.academic_year_id) === String(filters.academic_year_id))) &&
+      (window.filterSelectionMatches?.(filters.class_id, fee.class_id) ?? (!filters.class_id || String(fee.class_id) === String(filters.class_id))) &&
+      (!semesterNumber || getSemesterNumber(fee.terms?.name) === semesterNumber),
+    ),
   );
 
   if (!cachedStudentFees.length) {
@@ -444,7 +485,9 @@ function renderSelectedStudentFees() {
 function renderStudentTransactions(fees, txContainer) {
   const feeIds = new Set(fees.map((fee) => String(fee.id)));
   const currencyByFeeId = new Map(fees.map((fee) => [String(fee.id), fee.currency_code]));
-  const transactions = cachedStudentTransactions.filter((tx) => feeIds.has(String(tx.student_fee_id)));
+  const transactions = sortStudentTransactionsNewestFirst(
+    cachedStudentTransactions.filter((tx) => feeIds.has(String(tx.student_fee_id))),
+  );
 
   if (!transactions.length) {
     txContainer.innerHTML = '<div class="empty-state">No payment transaction records found for this period.</div>';

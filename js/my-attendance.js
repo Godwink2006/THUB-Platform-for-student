@@ -238,6 +238,53 @@ async function prepareStudentAttendanceData(userId, profileSchoolId, client) {
   };
 }
 
+function getSortableTime(value) {
+  if (!value) return 0;
+  const timestamp = new Date(value).getTime();
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
+function getAssessmentSortNumber(name) {
+  const match = String(name || "").match(/\b([1-6])(?:st|nd|rd|th)?\b/i);
+  return match ? Number(match[1]) : 0;
+}
+
+function sortAttendanceRecordsNewestFirst(records) {
+  return [...(records || [])].sort((a, b) => {
+    const aDate = getSortableTime(a?.attendance?.date || a?.created_at);
+    const bDate = getSortableTime(b?.attendance?.date || b?.created_at);
+    if (bDate !== aDate) return bDate - aDate;
+
+    const aCreated = getSortableTime(a?.created_at);
+    const bCreated = getSortableTime(b?.created_at);
+    if (bCreated !== aCreated) return bCreated - aCreated;
+
+    return String(b?.id || "").localeCompare(String(a?.id || ""), undefined, {
+      numeric: true,
+    });
+  });
+}
+
+function sortHistoricalAttendanceNewestFirst(summaries) {
+  return [...(summaries || [])].sort((a, b) => {
+    const aCreated = getSortableTime(a?.created_at);
+    const bCreated = getSortableTime(b?.created_at);
+    if (bCreated !== aCreated) return bCreated - aCreated;
+
+    const aSem = getSemesterNumber(a?.terms?.name) || 0;
+    const bSem = getSemesterNumber(b?.terms?.name) || 0;
+    if (bSem !== aSem) return bSem - aSem;
+
+    const aPeriod = getAssessmentSortNumber(a?.assessments?.name);
+    const bPeriod = getAssessmentSortNumber(b?.assessments?.name);
+    if (bPeriod !== aPeriod) return bPeriod - aPeriod;
+
+    return String(b?.id || "").localeCompare(String(a?.id || ""), undefined, {
+      numeric: true,
+    });
+  });
+}
+
 function populateAcademicYearFilter() {
   const yearFilter = document.getElementById("academicYearFilter");
   if (!yearFilter) return;
@@ -252,6 +299,7 @@ function populateAcademicYearFilter() {
   fillAttendanceFilter(yearFilter, "Academic Year", years, {
     includeAllOption: false,
     activeIds,
+    sortDesc: true,
   });
 }
 
@@ -304,7 +352,8 @@ async function loadAttendanceYear(yearId, options = {}) {
           )
         `)
         .eq("student_id", userId)
-        .eq("attendance.academic_year_id", cacheKey);
+        .eq("attendance.academic_year_id", cacheKey)
+        .order("created_at", { ascending: false });
       if (schoolId) query = query.eq("school_id", schoolId);
 
       let historicalQuery = client
@@ -328,7 +377,8 @@ async function loadAttendanceYear(yearId, options = {}) {
           assessments ( id, name )
         `)
         .eq("student_id", userId)
-        .eq("academic_year_id", cacheKey);
+        .eq("academic_year_id", cacheKey)
+        .order("created_at", { ascending: false });
       if (schoolId) historicalQuery = historicalQuery.eq("school_id", schoolId);
 
       const [{ data: attendanceRecords, error }, historicalRes] = await Promise.all([
@@ -340,7 +390,7 @@ async function loadAttendanceYear(yearId, options = {}) {
         console.warn("Could not load historical attendance summaries:", historicalRes.error);
       }
 
-      records = (attendanceRecords || [])
+      records = sortAttendanceRecordsNewestFirst((attendanceRecords || [])
         .filter((record) => !historicalAttendanceIds.has(String(record.id)))
         .map((record) => {
           const rawAttendance = getOneRelation(record.attendance);
@@ -369,9 +419,9 @@ async function loadAttendanceYear(yearId, options = {}) {
             },
           };
         })
-        .filter(Boolean);
+        .filter(Boolean));
 
-      historicalSummaries = (historicalRes?.error ? [] : (historicalRes?.data || []))
+      historicalSummaries = sortHistoricalAttendanceNewestFirst((historicalRes?.error ? [] : (historicalRes?.data || []))
         .map((summary) => {
           const classes = getOneRelation(summary.classes);
           const classId = summary.class_id ? String(summary.class_id) : "";
@@ -388,7 +438,7 @@ async function loadAttendanceYear(yearId, options = {}) {
                 }
               : classes,
           };
-        });
+        }));
 
       attendanceYearCache.set(cacheKey, records);
       attendanceHistoricalYearCache.set(cacheKey, historicalSummaries);
@@ -457,7 +507,7 @@ function getDefaultActiveSemester(records, selectedYear, selectedClass) {
 
 function fillAttendanceFilter(select, placeholder, values, optionsConfig = {}) {
   if (!select) return;
-  const { includeAllOption = true, activeIds = new Set() } = optionsConfig;
+  const { includeAllOption = true, activeIds = new Set(), sortDesc = false } = optionsConfig;
   const selectedValue = select.value;
   const options = window.buildUniqueFilterOptions?.(values) || [];
 
@@ -470,10 +520,11 @@ function fillAttendanceFilter(select, placeholder, values, optionsConfig = {}) {
     const aActive = isOptionActive(a);
     const bActive = isOptionActive(b);
     if (aActive !== bActive) return aActive ? -1 : 1;
-    return String(a.label).localeCompare(String(b.label), undefined, {
+    const compare = String(a.label).localeCompare(String(b.label), undefined, {
       numeric: true,
       sensitivity: "base",
     });
+    return sortDesc ? -compare : compare;
   });
 
   select.replaceChildren();
@@ -775,7 +826,10 @@ function applyFiltersAndRender() {
     return presentCount > 0 || absentCount > 0;
   });
 
-  calculateOverviewStats(filteredRecords, filteredHistoricalSummaries, selectedStatus);
-  renderSubjectCards(filteredRecords, filteredHistoricalSummaries);
-  renderAttendanceHistory(filteredRecords, filteredHistoricalSummaries, selectedStatus);
+  const sortedRecords = sortAttendanceRecordsNewestFirst(filteredRecords);
+  const sortedHistoricalSummaries = sortHistoricalAttendanceNewestFirst(filteredHistoricalSummaries);
+
+  calculateOverviewStats(sortedRecords, sortedHistoricalSummaries, selectedStatus);
+  renderSubjectCards(sortedRecords, sortedHistoricalSummaries);
+  renderAttendanceHistory(sortedRecords, sortedHistoricalSummaries, selectedStatus);
 }

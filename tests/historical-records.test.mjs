@@ -107,6 +107,8 @@ test("my-attendance merges live and historical period totals accurately across f
   assert.equal(elements.get("overallRate").textContent, "90%");
   const rows = elements.get("attendanceHistoryTable").children;
   assert.equal(rows.length, 3);
+  assert.match(rows[0].innerHTML, /2 Oct 2026/);
+  assert.match(rows[1].innerHTML, /1 Oct 2026/);
   assert.match(rows[2].innerHTML, /Historical summary/);
   assert.match(rows[2].innerHTML, /17 Present/);
   assert.match(rows[2].innerHTML, /1 Absent/);

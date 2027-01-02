@@ -253,7 +253,10 @@ async function loadStudentGradeData(options = {}) {
         };
       });
 
-    cachedStudentGrades = [...liveGrades, ...historicalSubjectGrades];
+    cachedStudentGrades = sortStudentGradesNewestFirst([
+      ...liveGrades,
+      ...historicalSubjectGrades,
+    ]);
 
     cachedStudentGradeCreators = new Map();
     if (gradeCreatorsError) {
@@ -434,6 +437,7 @@ function setupStudentGradeFilters() {
   fillFilterSelect(yearSelect, "Academic Year", years, {
     includeAllOption: false,
     activeIds: activeYearIds,
+    sortDesc: true,
   });
   setAssessmentPeriodOptions(assessmentSelect, [...assessments.entries()].map(([id, name]) => ({ id, name })), "All Assessment Periods");
   fillFilterSelect(classSelect, "Class", classes, {
@@ -456,7 +460,7 @@ function setupStudentGradeFilters() {
 
 function fillFilterSelect(select, placeholder, values, optionsConfig = {}) {
   if (!select) return;
-  const { includeAllOption = true, activeIds = new Set() } = optionsConfig;
+  const { includeAllOption = true, activeIds = new Set(), sortDesc = false } = optionsConfig;
   const selectedValue = select.value;
   const hasUserSelected = select.dataset.userSelected === "true";
   const options = window.buildUniqueFilterOptions?.(values) || [];
@@ -470,10 +474,11 @@ function fillFilterSelect(select, placeholder, values, optionsConfig = {}) {
     const aActive = isOptionActive(a);
     const bActive = isOptionActive(b);
     if (aActive !== bActive) return aActive ? -1 : 1;
-    return String(a.label).localeCompare(String(b.label), undefined, {
+    const compare = String(a.label).localeCompare(String(b.label), undefined, {
       numeric: true,
       sensitivity: "base",
     });
+    return sortDesc ? -compare : compare;
   });
 
   select.replaceChildren();
@@ -556,6 +561,38 @@ async function loadStudentStatusForTerm(studentId, academicYearId, termId) {
   }
 }
 
+function getGradeRecordTime(value) {
+  if (!value) return 0;
+  const timestamp = new Date(value).getTime();
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
+function getGradeAssessmentOrder(name) {
+  const match = String(name || "").match(/\b([1-6])(?:st|nd|rd|th)?\b/i);
+  return match ? Number(match[1]) : 0;
+}
+
+function sortStudentGradesNewestFirst(records) {
+  return [...(records || [])].sort((a, b) => {
+    const aRecorded = getGradeRecordTime(a?.grades?.date_recorded || a?.created_at);
+    const bRecorded = getGradeRecordTime(b?.grades?.date_recorded || b?.created_at);
+    if (bRecorded !== aRecorded) return bRecorded - aRecorded;
+
+    const aCreated = getGradeRecordTime(a?.created_at);
+    const bCreated = getGradeRecordTime(b?.created_at);
+    if (bCreated !== aCreated) return bCreated - aCreated;
+
+    const periodDiff =
+      getGradeAssessmentOrder(getOneRelation(b?.grades?.assessments)?.name) -
+      getGradeAssessmentOrder(getOneRelation(a?.grades?.assessments)?.name);
+    if (periodDiff !== 0) return periodDiff;
+
+    return String(b?.id || "").localeCompare(String(a?.id || ""), undefined, {
+      numeric: true,
+    });
+  });
+}
+
 async function renderSelectedStudentGrades() {
   const reportContainer = document.getElementById("studentGradesReport");
   const yearId = document.getElementById("studentAcademicYearSelect")?.value || "";
@@ -569,23 +606,25 @@ async function renderSelectedStudentGrades() {
   if (!reportContainer) return;
 
   try {
-    const records = cachedStudentGrades.filter((record) => {
-      const grade = record.grades;
-      const term = getOneRelation(grade.terms);
-      const matchesYear = window.filterSelectionMatches?.(yearId, grade.academic_year_id) ?? (!yearId || String(grade.academic_year_id) === String(yearId));
-      const matchesSemester = ![1, 2].includes(semesterNumber) || getSemesterNumber(term?.name) === semesterNumber;
-      const matchesAssessment = !assessmentIds.length || assessmentIds.includes(String(grade.assessment_id));
-      const matchesClass = window.filterSelectionMatches?.(classId, grade.class_id) ?? (!classId || String(grade.class_id) === String(classId));
-      const matchesSubject = window.filterSelectionMatches?.(subjectId, grade.subject_id) ?? (!subjectId || String(grade.subject_id) === String(subjectId));
+    const records = sortStudentGradesNewestFirst(
+      cachedStudentGrades.filter((record) => {
+        const grade = record.grades;
+        const term = getOneRelation(grade.terms);
+        const matchesYear = window.filterSelectionMatches?.(yearId, grade.academic_year_id) ?? (!yearId || String(grade.academic_year_id) === String(yearId));
+        const matchesSemester = ![1, 2].includes(semesterNumber) || getSemesterNumber(term?.name) === semesterNumber;
+        const matchesAssessment = !assessmentIds.length || assessmentIds.includes(String(grade.assessment_id));
+        const matchesClass = window.filterSelectionMatches?.(classId, grade.class_id) ?? (!classId || String(grade.class_id) === String(classId));
+        const matchesSubject = window.filterSelectionMatches?.(subjectId, grade.subject_id) ?? (!subjectId || String(grade.subject_id) === String(subjectId));
 
-      return (
-        matchesYear &&
-        matchesSemester &&
-        matchesAssessment &&
-        matchesClass &&
-        matchesSubject
-      );
-    });
+        return (
+          matchesYear &&
+          matchesSemester &&
+          matchesAssessment &&
+          matchesClass &&
+          matchesSubject
+        );
+      }),
+    );
 
     if (!records.length) {
       reportContainer.innerHTML = `

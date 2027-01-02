@@ -40,11 +40,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  function getReportSentTime(report) {
+    const timestamp = new Date(report?.sent_at || 0).getTime();
+    return Number.isFinite(timestamp) ? timestamp : 0;
+  }
+
   function renderOptions(preferredId = selectedId) {
     const filtered = reports.filter((report) => !activeType || report.report_type === activeType);
     reportList.replaceChildren();
     filters.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.reportFilter === activeType)));
-    selectedId = String(filtered.find((report) => String(report.id) === preferredId)?.id || filtered[0]?.id || "");
     const groups = new Map();
     for (const report of filtered) {
       const period = report.report_data?.period || {};
@@ -52,8 +56,24 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(report);
     }
-    for (const versions of groups.values()) {
-      versions.sort((a, b) => Number(b.version) - Number(a.version) || new Date(b.sent_at) - new Date(a.sent_at));
+    const sortedGroups = [...groups.values()].map((versions) =>
+      [...versions].sort((a, b) =>
+        (getReportSentTime(b) - getReportSentTime(a)) ||
+        (Number(b.version) - Number(a.version)) ||
+        String(b.id).localeCompare(String(a.id), undefined, { numeric: true }),
+      ),
+    );
+    sortedGroups.sort((a, b) =>
+      (getReportSentTime(b[0]) - getReportSentTime(a[0])) ||
+      (Number(b[0]?.version) - Number(a[0]?.version)) ||
+      String(b[0]?.id || "").localeCompare(String(a[0]?.id || ""), undefined, { numeric: true }),
+    );
+    selectedId = String(
+      filtered.find((report) => String(report.id) === preferredId)?.id ||
+      sortedGroups[0]?.[0]?.id ||
+      "",
+    );
+    for (const versions of sortedGroups) {
       const report = versions.find((item) => String(item.id) === selectedId) || versions[0];
       const group = document.createElement("div");
       group.className = "student-reports__group";

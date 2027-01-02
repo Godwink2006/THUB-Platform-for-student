@@ -11,11 +11,15 @@
 
 .dashboard-main-content {
   width: 100%;
-  max-width: 1120px;
   min-height: auto;
-  margin: 0 auto;
   padding: 20px 24px 32px;
   color: #0f172a;
+}
+
+.dashboard-shell {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
 }
 
 /* Profile Hero Card */
@@ -660,7 +664,7 @@ body.app-dark .dashboard-container .dashboard-announcement .announcement-status-
 
 /* Tablet */
 @media (max-width: 919px) {
-  .dashboard-main-content {
+  .dashboard-shell {
     max-width: 780px;
   }
 

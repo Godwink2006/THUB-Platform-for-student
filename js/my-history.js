@@ -476,6 +476,7 @@ function buildHistoryFilters() {
       collectOptions(yearRows, "yearId", "yearName"),
       "All academic years",
       filters.yearId,
+      { sortDesc: true },
     );
 
     const classRows = myHistoryRows.filter((row) =>
@@ -599,7 +600,8 @@ function collectOptions(rows, idKey, labelKey) {
   return map;
 }
 
-function fillHistorySelect(id, options, placeholder, selectedValue) {
+function fillHistorySelect(id, options, placeholder, selectedValue, config = {}) {
+  const { sortDesc = false } = config;
   const select = document.getElementById(id);
   if (!select) return;
   const selected = selectedValue || "";
@@ -607,7 +609,13 @@ function fillHistorySelect(id, options, placeholder, selectedValue) {
   select.innerHTML =
     `<option value="">${escapeHistoryHtml(placeholder)}</option>` +
     uniqueOptions
-      .sort((a, b) => String(a.label).localeCompare(String(b.label), undefined, { sensitivity: "base", numeric: true }))
+      .sort((a, b) => {
+        const compare = String(a.label).localeCompare(String(b.label), undefined, {
+          sensitivity: "base",
+          numeric: true,
+        });
+        return sortDesc ? -compare : compare;
+      })
       .map(
         ({ value, label }) =>
           `<option value="${escapeHistoryHtml(value)}">${escapeHistoryHtml(label)}</option>`,
@@ -711,9 +719,41 @@ function rowMatchesFilters(row, filters, ignoreKey = "") {
   return true;
 }
 
+function getHistoryTimestamp(row) {
+  const s = row?.snapshot || {};
+  const raw =
+    s.attendance_date ||
+    s.date ||
+    s.date_recorded ||
+    s.created_at ||
+    row?.capturedAt ||
+    row?.transferDate ||
+    0;
+  const timestamp = new Date(raw).getTime();
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
+function sortHistoryRowsNewestFirst(rows) {
+  return [...(rows || [])].sort((a, b) => {
+    const timeDiff = getHistoryTimestamp(b) - getHistoryTimestamp(a);
+    if (timeDiff !== 0) return timeDiff;
+
+    const yearDiff = String(b?.yearName || "").localeCompare(
+      String(a?.yearName || ""),
+      undefined,
+      { numeric: true, sensitivity: "base" },
+    );
+    if (yearDiff !== 0) return yearDiff;
+
+    return (getSemesterNumber(b?.termName) || 0) - (getSemesterNumber(a?.termName) || 0);
+  });
+}
+
 function getVisibleHistoryRows() {
   const filters = getHistoryFilterValues();
-  return myHistoryRows.filter((row) => rowMatchesFilters(row, filters));
+  return sortHistoryRowsNewestFirst(
+    myHistoryRows.filter((row) => rowMatchesFilters(row, filters)),
+  );
 }
 
 function renderHistoryTables() {
