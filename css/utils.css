@@ -33,8 +33,10 @@ html.thub-student-shell body {
   position: fixed;
   z-index: 1000;
   left: 0;
+  right: 0;
   bottom: 0;
   width: 100%;
+  margin-inline: auto;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   column-gap: 4px;
@@ -44,6 +46,10 @@ html.thub-student-shell body {
   box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.1);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  transform: translate3d(0, 0, 0);
+  -webkit-transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .student-bottom-nav__link {
@@ -154,17 +160,63 @@ body.app-dark .student-bottom-nav__link.is-active {
   }
 }
 
-@media screen and (min-width: 721px) {
+@media screen and (orientation: landscape) and (max-height: 539px) {
+  body.student-app-page,
+  html.thub-student-shell body {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+
+  .student-bottom-nav {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    padding: 4px max(8px, env(safe-area-inset-left)) calc(4px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-right));
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    column-gap: 4px;
+  }
+
+  .student-bottom-nav__link {
+    flex-direction: row;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 6px;
+    border-radius: 14px;
+    font-size: 0.74rem;
+  }
+
+  .student-bottom-nav__link i {
+    font-size: 0.92rem;
+  }
+
+  .student-bottom-nav__badge:not([hidden]) {
+    position: static;
+    order: 3;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border: none;
+    font-size: 0.62rem;
+  }
+}
+
+@media screen and (min-width: 721px) and (min-height: 540px) {
   body.student-app-page,
   html.thub-student-shell body {
     padding-bottom: calc(92px + env(safe-area-inset-bottom));
   }
 
   .student-bottom-nav {
-    left: 50%;
+    left: 0;
+    right: 0;
     bottom: 12px;
     width: min(calc(100% - 32px), 640px);
-    transform: translateX(-50%);
     padding: 6px 8px;
     border: 1px solid rgba(148, 163, 184, 0.28);
     border-radius: 22px;
@@ -178,7 +230,7 @@ body.app-dark .student-bottom-nav__link.is-active {
   }
 }
 
-@media screen and (min-width: 860px) {
+@media screen and (min-width: 860px) and (min-height: 540px) {
   .student-bottom-nav {
     bottom: 16px;
     display: flex;

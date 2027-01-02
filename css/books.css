@@ -245,28 +245,35 @@
 
 .book-card-img-wrapper {
   width: 100%;
-  height: 220px;
-  background: #f1f5f9;
+  aspect-ratio: 4 / 5;
+  padding: 10px;
+  background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
   position: relative;
   overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
 
 .book-card-img-wrapper img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  border-radius: 12px;
   display: block;
 }
 
 .book-card-badge {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
   padding: 4px 10px;
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.16);
   backdrop-filter: blur(4px);
 }
 
@@ -739,7 +746,7 @@ body.app-dark .catalog-search-box input:hover {
 }
 
 body.app-dark .book-card-img-wrapper {
-  background: #2a2a2d;
+  background: linear-gradient(180deg, #27272b 0%, #1d1d20 100%);
 }
 
 body.app-dark .book-card-category {
@@ -871,7 +878,8 @@ body.app-dark .books-page-notice[data-type="graduated"] {
   }
 
   .book-card-img-wrapper {
-    height: 190px;
+    aspect-ratio: 4 / 5;
+    padding: 8px;
   }
 
   .book-card-body {
@@ -900,7 +908,13 @@ body.app-dark .books-page-notice[data-type="graduated"] {
   }
 
   .book-card-img-wrapper {
-    height: 205px;
+    aspect-ratio: auto;
+    height: clamp(290px, 82vw, 370px);
+    padding: 10px;
+  }
+
+  .book-card-body {
+    padding: 16px;
   }
 }
 
