@@ -604,91 +604,6 @@ function syncStudentBottomNavActiveLink(urlOrPath = window.location.pathname) {
   });
 }
 
-let studentBottomNavOffset = 0;
-let studentBottomNavSyncRaf = 0;
-let studentBottomNavPendingReset = false;
-let studentBottomNavListenersBound = false;
-
-function syncStudentBottomNavViewport(options = {}) {
-  const nav = document.querySelector(".student-bottom-nav");
-  if (!nav) return;
-
-  const isDockedMobile = Boolean(
-    window.matchMedia?.(
-      "(max-width: 720px), (orientation: landscape) and (max-height: 580px)",
-    )?.matches,
-  );
-
-  if (!isDockedMobile || options.reset === true) {
-    studentBottomNavOffset = 0;
-    nav.style.transform = "";
-    if (!isDockedMobile) return;
-  }
-
-  const vv = window.visualViewport;
-  const activeEl = document.activeElement;
-  const isKeyboardOpen = Boolean(
-    activeEl &&
-    /^(INPUT|TEXTAREA|SELECT)$/.test(activeEl.tagName) &&
-    vv &&
-    window.innerHeight - vv.height > 100,
-  );
-  if (isKeyboardOpen) {
-    if (studentBottomNavOffset !== 0) {
-      studentBottomNavOffset = 0;
-      nav.style.transform = "";
-    }
-    return;
-  }
-
-  const visibleBottom = vv
-    ? vv.offsetTop + vv.height
-    : document.documentElement.clientHeight || window.innerHeight;
-  const navRect = nav.getBoundingClientRect();
-  const naturalBottom = navRect.bottom - studentBottomNavOffset;
-  const desiredOffset = Math.round(visibleBottom - naturalBottom);
-
-  if (Math.abs(desiredOffset) <= 2) {
-    if (studentBottomNavOffset !== 0) {
-      studentBottomNavOffset = 0;
-      nav.style.transform = "";
-    }
-    return;
-  }
-
-  studentBottomNavOffset = desiredOffset;
-  nav.style.transform = `translate3d(0, ${desiredOffset}px, 0)`;
-}
-
-function bindStudentBottomNavViewportSync() {
-  if (studentBottomNavListenersBound) return;
-  studentBottomNavListenersBound = true;
-
-  const scheduleSync = (reset = false) => {
-    studentBottomNavPendingReset = studentBottomNavPendingReset || reset;
-    if (studentBottomNavSyncRaf) return;
-    const run = () => {
-      const shouldReset = studentBottomNavPendingReset;
-      studentBottomNavPendingReset = false;
-      studentBottomNavSyncRaf = 0;
-      syncStudentBottomNavViewport({ reset: shouldReset });
-    };
-    if (typeof window.requestAnimationFrame === "function") {
-      studentBottomNavSyncRaf = window.requestAnimationFrame(run);
-    } else {
-      run();
-    }
-  };
-
-  window.addEventListener("scroll", () => scheduleSync(false), { passive: true });
-  window.addEventListener("resize", () => scheduleSync(true), { passive: true });
-  window.addEventListener("orientationchange", () => {
-    window.setTimeout(() => scheduleSync(true), 120);
-  }, { passive: true });
-  window.visualViewport?.addEventListener("scroll", () => scheduleSync(false), { passive: true });
-  window.visualViewport?.addEventListener("resize", () => scheduleSync(true), { passive: true });
-}
-
 function ensureStudentBottomNavigation() {
   if (isPublicPage() || document.querySelector(".student-bottom-nav")) return;
 
@@ -720,8 +635,6 @@ function ensureStudentBottomNavigation() {
     .join("");
 
   document.body.append(nav);
-  bindStudentBottomNavViewportSync();
-  syncStudentBottomNavViewport({ reset: true });
   const cachedSessionUserId = getCachedSessionUserId();
   if (cachedSessionUserId) {
     try {
