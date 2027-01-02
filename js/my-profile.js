@@ -69,7 +69,7 @@ function subscribeToMyProfilePhoto(client, userId) {
           setProfileEditability(false);
           if (notice) {
             notice.textContent =
-              "Your enrollment is marked as graduated or transferred. Profile details are read-only; you can still change your password below.";
+              "Your enrollment is marked as graduated or transferred. Profile details are read-only; you can still change your password in the Change Password section.";
             notice.hidden = false;
           }
         } else {
@@ -686,7 +686,7 @@ async function handleDeleteProfilePhoto() {
 
   if (deleteBtn) {
     deleteBtn.disabled = true;
-    deleteBtn.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Deleting...';
+    deleteBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Deleting...';
   }
 
   try {
@@ -732,7 +732,7 @@ async function handleDeleteProfilePhoto() {
     showMyProfileError(err, "profile");
   } finally {
     if (deleteBtn) {
-      deleteBtn.innerHTML = '<i class="bx bx-trash"></i> Delete Photo';
+      deleteBtn.innerHTML = '<i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete Photo';
     }
     updateDeletePhotoButtonState();
     checkProfileChanges();
@@ -745,7 +745,7 @@ async function handleChangePassword(event) {
   const currentPassword = document.getElementById("currentPassword").value;
   const newPassword = document.getElementById("newPassword").value;
   const confirmPassword = document.getElementById("confirmPassword").value;
-  const saveBtn = document.querySelector("#changeMyPassword .save-btn");
+  const saveBtn = document.querySelector("#changeMyPassword .savepassword-btn, #changeMyPassword .save-btn");
 
   if (!currentPassword) {
     showToast("Please enter your current password.", "error");
@@ -877,7 +877,7 @@ document.addEventListener("DOMContentLoaded", async function () {
       const notice = document.getElementById("profileInformationNotice");
       if (notice) {
         notice.textContent =
-          "Your enrollment is marked as graduated or transferred. Profile details are read-only; you can still change your password below.";
+          "Your enrollment is marked as graduated or transferred. Profile details are read-only; you can still change your password in the Change Password section.";
         notice.hidden = false;
       }
 

@@ -33,148 +33,113 @@
   </head>
   <body>
     <div class="container">
-      <div class="topbar">
-        <div>
+      <header class="topbar">
+        <div class="topbar-copy">
           <h1>My Attendance</h1>
+          <p class="topbar-subtitle">Attendance rate, subject breakdown, and class logs.</p>
         </div>
-
-        <div
-          class="toolbar"
-          style="
-            background-color: #ffffff;
-            padding: 12px;
-            border: 0.5px solid rgb(219, 215, 215);
-            margin-bottom: 24px;
-          "
+        <button
+          id="refreshStudentAttendance"
+          type="button"
+          class="attendance-filter-button"
+          aria-label="Refresh attendance"
+          title="Refresh attendance"
         >
-          <div
-            class="filters-container"
-            style="display: flex; flex-wrap: wrap; gap: 8px"
-          >
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+        </button>
+      </header>
 
-            <select
-              id="academicYearFilter"
-              aria-label="Filter by academic year"
-              style="
-                flex: 0 0 calc(50% - 4px);
-                width: calc(50% - 4px);
-                box-sizing: border-box;
-                padding: 8px 6px;
-                font-size: 0.75rem;
-                cursor: pointer;
-              "
-            >
+      <section class="toolbar" aria-label="Filter attendance records">
+        <div class="filters-container">
+          <div class="filter-field">
+            <label class="filter-label" for="academicYearFilter">Academic Year</label>
+            <select id="academicYearFilter" aria-label="Filter by academic year">
               <option value="">Academic Year</option>
             </select>
+          </div>
 
-            <select
-              id="termFilter"
-              aria-label="Filter by semester"
-              style="
-                flex: 0 0 calc(50% - 4px);
-                width: calc(50% - 4px);
-                box-sizing: border-box;
-                padding: 8px 6px;
-                font-size: 0.75rem;
-                cursor: pointer;
-              "
-            >
+          <div class="filter-field">
+            <label class="filter-label" for="termFilter">Semester</label>
+            <select id="termFilter" aria-label="Filter by semester">
               <option value="all">All Semesters</option>
               <option value="1">1st Semester</option>
               <option value="2">2nd Semester</option>
             </select>
+          </div>
 
-            <select
-              id="classFilter"
-              aria-label="Filter by class"
-              style="
-                flex: 0 0 calc(50% - 4px);
-                width: calc(50% - 4px);
-                box-sizing: border-box;
-                padding: 8px 6px;
-                font-size: 0.75rem;
-                cursor: pointer;
-              "
-            >
+          <div class="filter-field">
+            <label class="filter-label" for="classFilter">Class</label>
+            <select id="classFilter" aria-label="Filter by class">
               <option value="">Class</option>
             </select>
+          </div>
 
-            <select
-              id="subjectFilter"
-              style="
-                flex: 0 0 calc(50% - 4px);
-                width: calc(50% - 4px);
-                box-sizing: border-box;
-                padding: 8px 6px;
-                font-size: 0.75rem;
-                cursor: pointer;
-              "
-            >
+          <div class="filter-field">
+            <label class="filter-label" for="subjectFilter">Subject</label>
+            <select id="subjectFilter" aria-label="Filter by subject">
               <option value="all">All Subjects</option>
             </select>
+          </div>
 
-            <select
-              id="periodFilter"
-              aria-label="Filter by assessment period"
-              style="
-                flex: 0 0 100%;
-                width: 100%;
-                box-sizing: border-box;
-                padding: 8px 6px;
-                font-size: 0.75rem;
-                cursor: pointer;
-              "
-            >
+          <div class="filter-field">
+            <label class="filter-label" for="periodFilter">Assessment Period</label>
+            <select id="periodFilter" aria-label="Filter by assessment period">
               <option value="all">All Assessment Periods</option>
             </select>
+          </div>
 
-            <select
-              id="statusFilter"
-              style="
-                flex: 0 0 100%;
-                width: 100%;
-                box-sizing: border-box;
-                padding: 8px 6px;
-                font-size: 0.75rem;
-                cursor: pointer;
-              "
-            >
+          <div class="filter-field">
+            <label class="filter-label" for="statusFilter">Status</label>
+            <select id="statusFilter" aria-label="Filter by attendance status">
               <option value="all">All Status</option>
               <option value="present">Present</option>
               <option value="absent">Absent</option>
             </select>
           </div>
-          <div class="attendance-filter-actions">
-            <button id="refreshStudentAttendance" type="button" class="attendance-filter-button">
-              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-            </button>
-          </div>
         </div>
-        <div class="stats-grid">
-          <div class="stat-card">
+      </section>
+
+      <section class="stats-grid" aria-label="Attendance overview">
+        <div class="stat-card stat-card--rate">
+          <div class="stat-card-top">
             <span class="stat-label">Overall Rate</span>
-            <div class="stat-value text-green" id="overallRate">0%</div>
-            <span class="stat-sub">Total</span>
+            <span class="stat-icon stat-icon--rate" aria-hidden="true">
+              <i class="fa-solid fa-chart-pie"></i>
+            </span>
           </div>
-          <div class="stat-card">
-            <span class="stat-label">Present</span>
-            <div class="stat-value text-green" id="totalPresent">0</div>
-            <span class="stat-sub">Total Classes</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">Absent</span>
-            <div class="stat-value text-red" id="totalAbsent">0</div>
-            <span class="stat-sub">Total Classes</span>
-          </div>
+          <div class="stat-value text-green" id="overallRate">0%</div>
+          <span class="stat-sub">Attendance across selected classes</span>
         </div>
+        <div class="stat-card stat-card--present">
+          <div class="stat-card-top">
+            <span class="stat-label">Present</span>
+            <span class="stat-icon stat-icon--present" aria-hidden="true">
+              <i class="fa-solid fa-circle-check"></i>
+            </span>
+          </div>
+          <div class="stat-value text-green" id="totalPresent">0</div>
+          <span class="stat-sub">Total classes attended</span>
+        </div>
+        <div class="stat-card stat-card--absent">
+          <div class="stat-card-top">
+            <span class="stat-label">Absent</span>
+            <span class="stat-icon stat-icon--absent" aria-hidden="true">
+              <i class="fa-solid fa-circle-xmark"></i>
+            </span>
+          </div>
+          <div class="stat-value text-red" id="totalAbsent">0</div>
+          <span class="stat-sub">Total classes missed</span>
+        </div>
+      </section>
 
-        <h2 class="section-title">Subject Summary</h2>
+      <section class="subject-summary-section" aria-labelledby="subjectSummaryHeading">
+        <h2 class="section-title" id="subjectSummaryHeading">Subject Summary</h2>
         <div class="subject-cards-grid" id="subjectCardsContainer"></div>
-      </div>
+      </section>
 
-      <div class="history-card">
+      <section class="history-card" aria-labelledby="attendanceHistoryHeading">
         <div class="card-header">
-          <h3>Attendance History</h3>
+          <h3 id="attendanceHistoryHeading">Attendance History</h3>
         </div>
         <div class="table-wrapper">
           <table>
@@ -190,7 +155,7 @@
             <tbody id="attendanceHistoryTable"></tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
 
     <div id="toastContainer" class="toast-container"></div>

@@ -34,139 +34,72 @@
   <body>
     <div class="container">
       <header class="page-header">
-        <h1>My Grades</h1>
+        <div class="page-header-copy">
+          <h1>My Grades</h1>
+          <p class="page-subtitle">Published scores, subject breakdown, and term standing.</p>
+        </div>
+        <button
+          id="refreshStudentGrades"
+          type="button"
+          class="grades-filter-button"
+          aria-label="Refresh grades"
+          title="Refresh grades"
+        >
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+        </button>
       </header>
 
-      <section
-        class="toolbar"
-        style="
-          background-color: #ffffff;
-          padding: 12px;
-          border: 0.5px solid rgb(219, 215, 215);
-          margin-bottom: 24px;
-        "
-      >
-
-        <div style="display: flex; gap: 8px; margin-bottom: 8px">
-          <select
-            id="studentAcademicYearSelect"
-            aria-label="Filter by academic year"
-            style="
-              flex: 0 0 calc(50% - 4px);
-              width: calc(50% - 4px);
-              box-sizing: border-box;
-              padding: 8px 6px;
-              font-size: 0.75rem;
-              cursor: pointer;
-              border: 0.5px solid rgb(219, 215, 215);
-            "
-          >
-            <option value="">Academic Year</option>
-          </select>
-          <select
-            id="studentTermSelect"
-            aria-label="Filter by semester"
-            style="
-              flex: 0 0 calc(50% - 4px);
-              width: calc(50% - 4px);
-              box-sizing: border-box;
-              padding: 8px 6px;
-              font-size: 0.75rem;
-              cursor: pointer;
-              border: 0.5px solid rgb(219, 215, 215);
-            "
-          >
-            <option value="">All Semesters</option>
-            <option value="1">1st Semester</option>
-            <option value="2">2nd Semester</option>
-          </select>
-        </div>
-
-        <div style="display: flex; gap: 8px; margin-bottom: 8px">
-          <select
-            id="studentAssessmentSelect"
-            style="
-              flex: 0 0 calc(50% - 4px);
-              width: calc(50% - 4px);
-              box-sizing: border-box;
-              padding: 8px 6px;
-              font-size: 0.75rem;
-              cursor: pointer;
-              border: 0.5px solid rgb(219, 215, 215);
-            "
-          >
-            <option value="">All Assessment Periods</option>
-          </select>
-          <select
-            id="studentClassSelect"
-            aria-label="Filter by class"
-            style="
-              flex: 0 0 calc(50% - 4px);
-              width: calc(50% - 4px);
-              box-sizing: border-box;
-              padding: 8px 6px;
-              font-size: 0.75rem;
-              cursor: pointer;
-              border: 0.5px solid rgb(219, 215, 215);
-            "
-          >
-            <option value="">Class</option>
-          </select>
-        </div>
-
-        <div style="display: flex; gap: 6px; align-items: center; width: 100%">
-          <select
-            id="studentSubjectSelect"
-            style="
-              flex: 0 0 calc(50% - 3px);
-              width: calc(50% - 3px);
-              box-sizing: border-box;
-              padding: 6px 4px;
-              font-size: 0.7rem;
-              cursor: pointer;
-              border: 0.5px solid rgb(219, 215, 215);
-            "
-          >
-            <option value="">Select Subject</option>
-          </select>
-          <div
-            class="status-display"
-            style="
-              flex: 0 0 calc(50% - 3px);
-              width: calc(30% - 1px);
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              font-weight: 500;
-              font-size: 0.7rem;
-              padding: 5px 2px;
-              background: #f8fafc;
-              border: 0.5px solid rgb(219, 215, 215);
-              box-sizing: border-box;
-              overflow: hidden;
-              text-overflow: ellipsis;
-              white-space: nowrap;
-            "
-          >
-            Status: &nbsp;<span
-              id="studentStatusBadge"
-              class="status-badge normal"
-              >...</span
-            >
+      <section class="toolbar" aria-label="Filter grade records">
+        <div class="filters-container">
+          <div class="filter-field">
+            <label class="filter-label" for="studentAcademicYearSelect">Academic Year</label>
+            <select id="studentAcademicYearSelect" aria-label="Filter by academic year">
+              <option value="">Academic Year</option>
+            </select>
           </div>
-        </div>
-        <div class="grades-filter-actions">
-          <button id="refreshStudentGrades" type="button" class="grades-filter-button">
-            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-          </button>
+
+          <div class="filter-field">
+            <label class="filter-label" for="studentTermSelect">Semester</label>
+            <select id="studentTermSelect" aria-label="Filter by semester">
+              <option value="">All Semesters</option>
+              <option value="1">1st Semester</option>
+              <option value="2">2nd Semester</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label class="filter-label" for="studentClassSelect">Class</label>
+            <select id="studentClassSelect" aria-label="Filter by class">
+              <option value="">Class</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label class="filter-label" for="studentSubjectSelect">Subject</label>
+            <select id="studentSubjectSelect" aria-label="Filter by subject">
+              <option value="">All Subjects</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label class="filter-label" for="studentAssessmentSelect">Assessment Period</label>
+            <select id="studentAssessmentSelect" aria-label="Filter by assessment period">
+              <option value="">All Assessment Periods</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <span class="filter-label" id="studentTermStatusLabel">Term Status</span>
+            <div class="status-display" aria-labelledby="studentTermStatusLabel">
+              <span id="studentStatusBadge" class="status-badge normal">...</span>
+            </div>
+          </div>
         </div>
       </section>
 
       <div class="grades-container">
         <div id="studentGradesReport">
-          <p style="text-align: center; color: #888; padding: 20px">
-            Loading your published grades...
-          </p>
+          <p class="grades-state">Loading your published grades...</p>
         </div>
       </div>
     </div>

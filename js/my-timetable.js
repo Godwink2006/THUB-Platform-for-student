@@ -434,7 +434,7 @@ function renderScheduleCards(lessons) {
         <div class="day-card">
           <div class="day-card-header">
             <span>${day}</span>
-            <span class="lesson-count">${dayLessons.length} Periods</span>
+            <span class="lesson-count">${dayLessons.length} ${dayLessons.length === 1 ? "Period" : "Periods"}</span>
           </div>
           <div class="day-card-body">
             ${

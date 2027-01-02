@@ -41,7 +41,17 @@
       <header class="timetable-header">
         <div class="topbar">
           <h1 id="timetableTitle">My Timetable</h1>
+          <p class="topbar-subtitle">Weekly class schedule, periods, and assigned teachers.</p>
         </div>
+        <button
+          id="refreshMyTimetable"
+          class="timetable-refresh-button"
+          type="button"
+          aria-label="Refresh timetable"
+          title="Refresh timetable"
+        >
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+        </button>
       </header>
 
       <div
@@ -53,47 +63,45 @@
       ></div>
 
       <div id="timetableContent">
-      <div class="topbar-filters">
-        <div>
-          <select id="filterTimetableDays" class="form-control" aria-label="Filter timetable by day">
-            <option value="">All Days</option>
-          </select>
-        </div>
-        <button id="refreshMyTimetable" class="timetable-refresh-button" type="button" aria-label="Refresh timetable">
-          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-        </button>
-      </div>
+        <section class="topbar-filters" aria-label="Filter timetable">
+          <label class="timetable-filter-field" for="filterTimetableDays">
+            <span class="filter-label">Day of Week</span>
+            <select id="filterTimetableDays" class="form-control" aria-label="Filter timetable by day">
+              <option value="">All Days</option>
+            </select>
+          </label>
+        </section>
 
-      <div id="classMetaBanner" class="card meta-banner hidden">
-        <div class="meta-item">
-          <i class="fa-solid fa-graduation-cap"></i>
-          <div>
-            <span class="meta-label">Class</span>
-            <strong id="classNameDisplay">--</strong>
+        <section id="classMetaBanner" class="card meta-banner hidden" aria-label="Class overview">
+          <div class="meta-item meta-item--class">
+            <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
+            <div class="meta-copy">
+              <span class="meta-label">Class</span>
+              <strong id="classNameDisplay">--</strong>
+            </div>
           </div>
-        </div>
-        <div class="meta-item">
-          <i class="fa-solid fa-user-tie"></i>
-          <div>
-            <span class="meta-label">Class Teacher</span>
-            <strong id="classTeacherDisplay">--</strong>
+          <div class="meta-item meta-item--teacher">
+            <i class="fa-solid fa-user-tie" aria-hidden="true"></i>
+            <div class="meta-copy">
+              <span class="meta-label">Class Teacher</span>
+              <strong id="classTeacherDisplay">--</strong>
+            </div>
           </div>
-        </div>
-        <div class="meta-item">
-          <i class="fa-solid fa-mug-hot"></i>
-          <div>
-            <span class="meta-label">Breaks</span>
-            <strong id="classBreaksDisplay">--</strong>
+          <div class="meta-item meta-item--breaks">
+            <i class="fa-solid fa-mug-hot" aria-hidden="true"></i>
+            <div class="meta-copy">
+              <span class="meta-label">Breaks</span>
+              <strong id="classBreaksDisplay">--</strong>
+            </div>
           </div>
-        </div>
-      </div>
+        </section>
 
-      <main class="timetable-cards-grid" id="timetableCardsGrid">
-        <div class="loading-state">
-          <i class="fa-solid fa-spinner fa-spin"></i>
-          <p>Loading schedule cards...</p>
-        </div>
-      </main>
+        <main class="timetable-cards-grid" id="timetableCardsGrid">
+          <div class="loading-state">
+            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+            <p>Loading schedule cards...</p>
+          </div>
+        </main>
       </div>
     </div>
 

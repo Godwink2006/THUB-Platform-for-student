@@ -512,10 +512,11 @@ function renderBookCards(booksToRender) {
 
   if (!booksToRender || booksToRender.length === 0) {
     gridContainer.innerHTML = `
-     <div style="grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 5rem 2rem; min-height: 250px; text-align: center; color: #64748b;">
-  <i class="fa-solid fa-book-open" style="font-size: 10rem; margin-bottom: 1rem; color: #cbd5e1; display: block;"></i>
-  <span style="font-size: 1.1rem; font-weight: 800; color: #334155;">No books available.</span>
-</div>
+      <div class="books-empty-state">
+        <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+        <h3>No books available</h3>
+        <p>Check back later or try adjusting your search filter.</p>
+      </div>
     `;
     return;
   }
@@ -632,8 +633,9 @@ async function openStudentBookHistoryModal(bookId, options = {}) {
   const historyContainer = document.getElementById("studentHistoryContent");
   if (historyContainer && (!silent || wasHidden)) {
     historyContainer.innerHTML = `
-      <div style="text-align: center; padding: 2rem; color: #64748b;">
-        <i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i> Loading your history...
+      <div class="books-modal-loading">
+        <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+        <span>Loading your history...</span>
       </div>
     `;
   }
@@ -714,15 +716,17 @@ async function openStudentBookHistoryModal(bookId, options = {}) {
     console.error("Error loading student history:", err);
     if (historyContainer) {
       historyContainer.replaceChildren();
+      const wrap = document.createElement("div");
+      wrap.className = "books-modal-error";
       const message = document.createElement("p");
-      message.style.cssText = "text-align:center;color:#dc2626;padding:2rem;";
       message.textContent = booksErrorMessage(err, "history");
       const retry = document.createElement("button");
       retry.type = "button";
       retry.className = "book-view-details-btn";
       retry.textContent = "Try again";
       retry.addEventListener("click", () => openStudentBookHistoryModal(bookId), { once: true });
-      historyContainer.append(message, retry);
+      wrap.append(message, retry);
+      historyContainer.append(wrap);
     }
   }
 }

@@ -815,19 +815,19 @@ function renderAttendanceTable(rows) {
         s.attendance_date || s.date || s.created_at || row.capturedAt;
       const status = s.status || s.attendance_status || "—";
       return `<tr>
-        <td>${escapeHistoryHtml(formatHistoryDate(date, { dateOnly: true }))}</td>
-        <td>${escapeHistoryHtml(row.schoolName || "—")}</td>
-        <td>${escapeHistoryHtml(row.yearName || "—")}</td>
-        <td>${escapeHistoryHtml(row.termName || "—")}</td>
-        <td>${escapeHistoryHtml(row.className || "—")}</td>
-        <td>${escapeHistoryHtml(pick(s, ["subject_name", "subject"]) || "—")}</td>
-        <td>${escapeHistoryHtml(formatAttendancePeriodTime(s))}</td>
-  <td><span class="status-pill ${statusClass(status)}">${escapeHistoryHtml(status)}</span></td>
-  </tr>`;
+        <td data-label="Date">${escapeHistoryHtml(formatHistoryDate(date, { dateOnly: true }))}</td>
+        <td data-label="School">${escapeHistoryHtml(row.schoolName || "—")}</td>
+        <td data-label="Academic year">${escapeHistoryHtml(row.yearName || "—")}</td>
+        <td data-label="Semester">${escapeHistoryHtml(row.termName || "—")}</td>
+        <td data-label="Class">${escapeHistoryHtml(row.className || "—")}</td>
+        <td data-label="Subject">${escapeHistoryHtml(pick(s, ["subject_name", "subject"]) || "—")}</td>
+        <td data-label="Period">${escapeHistoryHtml(formatAttendancePeriodTime(s))}</td>
+        <td data-label="Status"><span class="status-pill ${statusClass(status)}">${escapeHistoryHtml(status)}</span></td>
+      </tr>`;
     })
     .join("");
 
-  return `<table class="history-table">
+  return `<table class="history-table history-table--attendance">
     <thead><tr>
       <th>Date</th><th>School</th><th>Academic year</th><th>Semester</th>
       <th>Class</th><th>Subject</th><th>Period</th><th>Status</th>
@@ -844,21 +844,21 @@ function renderGradeTable(rows) {
       const score = s.score ?? s.marks ?? "—";
       const max = s.max_marks ?? s.maximum_marks ?? "—";
       return `<tr>
-        <td>${escapeHistoryHtml(formatHistoryDate(date, { dateOnly: true }))}</td>
-        <td>${escapeHistoryHtml(row.schoolName || "—")}</td>
-        <td>${escapeHistoryHtml(row.yearName || "—")}</td>
-        <td>${escapeHistoryHtml(row.termName || "—")}</td>
-        <td>${escapeHistoryHtml(row.className || "—")}</td>
-        <td>${escapeHistoryHtml(pick(s, ["subject_name", "subject"]) || "—")}</td>
-        <td>${escapeHistoryHtml(pick(s, ["assessment_name", "assessment", "assessment_period"]) || "—")}</td>
-        <td>${escapeHistoryHtml(pick(s, ["assessment_category", "category_name", "category"]) || "—")}</td>
-        <td>${escapeHistoryHtml(formatHistoryValue("score", score))}</td>
-  <td>${escapeHistoryHtml(formatHistoryValue("max_marks", max))}</td>
-  </tr>`;
+        <td data-label="Date">${escapeHistoryHtml(formatHistoryDate(date, { dateOnly: true }))}</td>
+        <td data-label="School">${escapeHistoryHtml(row.schoolName || "—")}</td>
+        <td data-label="Academic year">${escapeHistoryHtml(row.yearName || "—")}</td>
+        <td data-label="Semester">${escapeHistoryHtml(row.termName || "—")}</td>
+        <td data-label="Class">${escapeHistoryHtml(row.className || "—")}</td>
+        <td data-label="Subject">${escapeHistoryHtml(pick(s, ["subject_name", "subject"]) || "—")}</td>
+        <td data-label="Assessment">${escapeHistoryHtml(pick(s, ["assessment_name", "assessment", "assessment_period"]) || "—")}</td>
+        <td data-label="Category">${escapeHistoryHtml(pick(s, ["assessment_category", "category_name", "category"]) || "—")}</td>
+        <td data-label="Score" class="numeric">${escapeHistoryHtml(formatHistoryValue("score", score))}</td>
+        <td data-label="Maximum" class="numeric">${escapeHistoryHtml(formatHistoryValue("max_marks", max))}</td>
+      </tr>`;
     })
     .join("");
 
-  return `<table class="history-table">
+  return `<table class="history-table history-table--grade">
     <thead><tr>
       <th>Date</th><th>School</th><th>Academic year</th><th>Semester</th>
       <th>Class</th><th>Subject</th><th>Assessment</th><th>Category</th>
@@ -874,20 +874,20 @@ function renderFeeTable(rows) {
       const s = row.snapshot;
       const items = renderFeeItemsInline(s.fee_breakdown, s.currency_code);
       return `<tr>
-        <td>${escapeHistoryHtml(row.schoolName || "—")}</td>
-        <td>${escapeHistoryHtml(row.yearName || pick(s, ["academic_year", "year_label"]) || "—")}</td>
-        <td>${escapeHistoryHtml(row.className || "—")}</td>
-        <td>${escapeHistoryHtml(row.termName || pick(s, ["term_name", "term"]) || "—")}</td>
-        <td>${items || "—"}</td>
-        <td class="money">${escapeHistoryHtml(formatMoney(s.total_fees, s.currency_code))}</td>
-        <td class="money">${escapeHistoryHtml(formatMoney(s.total_paid, s.currency_code))}</td>
-        <td class="money">${escapeHistoryHtml(formatMoney(s.balance, s.currency_code))}</td>
-        <td><span class="status-pill ${statusClass(s.status)}">${escapeHistoryHtml(s.status || "—")}</span></td>
+        <td data-label="School">${escapeHistoryHtml(row.schoolName || "—")}</td>
+        <td data-label="Academic year">${escapeHistoryHtml(row.yearName || pick(s, ["academic_year", "year_label"]) || "—")}</td>
+        <td data-label="Class">${escapeHistoryHtml(row.className || "—")}</td>
+        <td data-label="Semester">${escapeHistoryHtml(row.termName || pick(s, ["term_name", "term"]) || "—")}</td>
+        <td data-label="Fee items" class="history-block-cell">${items || "—"}</td>
+        <td data-label="Total" class="money">${escapeHistoryHtml(formatMoney(s.total_fees, s.currency_code))}</td>
+        <td data-label="Paid" class="money">${escapeHistoryHtml(formatMoney(s.total_paid, s.currency_code))}</td>
+        <td data-label="Balance" class="money">${escapeHistoryHtml(formatMoney(s.balance, s.currency_code))}</td>
+        <td data-label="Status"><span class="status-pill ${statusClass(s.status)}">${escapeHistoryHtml(s.status || "—")}</span></td>
       </tr>`;
     })
     .join("");
 
-  return `<table class="history-table">
+  return `<table class="history-table history-table--fee">
     <thead><tr>
       <th>School</th><th>Academic year</th><th>Class</th><th>Semester</th>
       <th>Fee items</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th>
@@ -901,17 +901,17 @@ function renderPaymentTable(rows) {
     .map((row) => {
       const s = row.snapshot;
       return `<tr>
-        <td>${escapeHistoryHtml(formatHistoryDate(s.created_at || row.capturedAt))}</td>
-        <td>${escapeHistoryHtml(row.schoolName || "—")}</td>
-        <td>${escapeHistoryHtml(s.payment_method || "—")}</td>
-        <td>${s.reference_number ? `<code>${escapeHistoryHtml(s.reference_number)}</code>` : "—"}</td>
-        <td>${escapeHistoryHtml(s.notes || "—")}</td>
-        <td class="money">${escapeHistoryHtml(formatMoney(s.amount, s.currency_code))}</td>
+        <td data-label="Date">${escapeHistoryHtml(formatHistoryDate(s.created_at || row.capturedAt))}</td>
+        <td data-label="School">${escapeHistoryHtml(row.schoolName || "—")}</td>
+        <td data-label="Method">${escapeHistoryHtml(s.payment_method || "—")}</td>
+        <td data-label="Reference">${s.reference_number ? `<code>${escapeHistoryHtml(s.reference_number)}</code>` : "—"}</td>
+        <td data-label="Note" class="history-block-cell">${escapeHistoryHtml(s.notes || "—")}</td>
+        <td data-label="Amount" class="money">${escapeHistoryHtml(formatMoney(s.amount, s.currency_code))}</td>
       </tr>`;
     })
     .join("");
 
-  return `<table class="history-table">
+  return `<table class="history-table history-table--payment">
     <thead><tr>
       <th>Date</th><th>School</th><th>Method</th><th>Reference</th><th>Note</th><th>Amount</th>
     </tr></thead>
@@ -927,18 +927,18 @@ function renderGenericTable(rows) {
         .slice(0, 8)
         .map(
           (f) =>
-            `<td><small class="field-key">${escapeHistoryHtml(humanize(f.key))}</small><br>${escapeHistoryHtml(formatHistoryValue(f.key, f.value))}</td>`,
+            `<td data-label="${escapeHistoryHtml(humanize(f.key))}"><span class="generic-cell-value">${escapeHistoryHtml(formatHistoryValue(f.key, f.value))}</span></td>`,
         )
         .join("");
       return `<tr>
-        <td>${escapeHistoryHtml(row.schoolName || "—")}</td>
-        <td>${escapeHistoryHtml(row.yearName || "—")}</td>
-        <td>${escapeHistoryHtml(row.className || "—")}</td>
+        <td data-label="School">${escapeHistoryHtml(row.schoolName || "—")}</td>
+        <td data-label="Academic year">${escapeHistoryHtml(row.yearName || "—")}</td>
+        <td data-label="Class">${escapeHistoryHtml(row.className || "—")}</td>
         ${cells}
       </tr>`;
     })
     .join("");
-  return `<table class="history-table"><tbody>${body}</tbody></table>`;
+  return `<table class="history-table history-table--generic"><tbody>${body}</tbody></table>`;
 }
 
 function renderFeeItemsInline(value, currencyCode) {
@@ -1081,7 +1081,7 @@ function statusClass(status) {
     .toLowerCase();
   if (["paid", "present", "completed"].includes(n)) return "status-success";
   if (["unpaid", "absent", "overdue"].includes(n)) return "status-danger";
-  if (["partial", "late", "pending"].includes(n)) return "status-warning";
+  if (n.includes("partial") || ["late", "pending"].includes(n)) return "status-warning";
   return "status-neutral";
 }
 

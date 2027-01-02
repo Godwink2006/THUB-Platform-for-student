@@ -20,36 +20,106 @@
     <div class="dashboard-container">
       <main class="dashboard-main-content">
         <header class="dashboard-profile-header">
-          <img
-            class="dashboard-profile-photo"
-            id="dashboardStudentPhoto"
-            src="/icons/student-avatar-default.svg"
-            alt="Student profile"
-            data-fallback-src="/icons/student-avatar-default.svg"
-          />
-          <h1 class="dashboard-profile-name" id="dashboardStudentName">Student</h1>
-          <button id="refreshDashboard" class="dashboard-refresh-button" type="button" aria-label="Refresh dashboard information">
+          <div class="dashboard-profile-identity">
+            <img
+              class="dashboard-profile-photo"
+              id="dashboardStudentPhoto"
+              src="/icons/student-avatar-default.svg"
+              alt="Student profile"
+              data-fallback-src="/icons/student-avatar-default.svg"
+            />
+            <div class="dashboard-profile-copy">
+              <span class="dashboard-welcome-badge">
+                <i class="fa-solid fa-user-graduate" aria-hidden="true"></i>
+                Student Portal
+              </span>
+              <h1 class="dashboard-profile-name" id="dashboardStudentName">Student</h1>
+              <p class="dashboard-profile-subtitle">
+                Your attendance summary and latest school announcements.
+              </p>
+            </div>
+          </div>
+
+          <button
+            id="refreshDashboard"
+            class="dashboard-refresh-button"
+            type="button"
+            aria-label="Refresh dashboard information"
+            title="Refresh dashboard"
+          >
             <i class="fa-solid fa-rotate" aria-hidden="true"></i>
           </button>
         </header>
 
-        <section class="student-attendance-card" aria-labelledby="studentAttendanceHeading">
-          <div class="student-attendance-icon" aria-hidden="true"><i class="fa-solid fa-calendar-check"></i></div>
-          <div class="student-attendance-copy">
-            <h2 id="studentAttendanceHeading">Attendance</h2>
-            <p id="studentAttendanceDetail" aria-live="polite">Loading your attendance...</p>
-          </div>
-          <strong class="student-attendance-rate" id="studentAttendanceRate" aria-label="Attendance rate">—</strong>
-        </section>
+        <div class="dashboard-workspace">
+          <div class="dashboard-overview-column">
+            <section class="student-attendance-card" aria-labelledby="studentAttendanceHeading">
+              <div class="student-attendance-top">
+                <div class="student-attendance-title-group">
+                  <div class="student-attendance-icon" aria-hidden="true">
+                    <i class="fa-solid fa-calendar-check"></i>
+                  </div>
+                  <div class="student-attendance-title-copy">
+                    <span class="student-attendance-eyebrow">Active Academic Year</span>
+                    <h2 id="studentAttendanceHeading">Attendance</h2>
+                  </div>
+                </div>
+                <strong class="student-attendance-rate" id="studentAttendanceRate" aria-label="Attendance rate">—</strong>
+              </div>
 
-        <section class="announcement-cards" aria-labelledby="announcementsHeading">
-          <div class="card-header">
-            <h3 id="announcementsHeading"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> School Announcements</h3>
+              <p class="student-attendance-detail" id="studentAttendanceDetail" aria-live="polite">
+                Loading your attendance...
+              </p>
+
+              <a class="dashboard-card-link" href="/html/my-attendance.html">
+                <span>View Attendance Details</span>
+                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+              </a>
+            </section>
+
+            <nav class="dashboard-quick-card" aria-label="Quick access shortcuts">
+              <div class="quick-card-header">
+                <span class="quick-card-icon" aria-hidden="true">
+                  <i class="fa-solid fa-bolt"></i>
+                </span>
+                <h2>Quick Access</h2>
+              </div>
+
+              <div class="dashboard-quick-grid">
+                <a class="dashboard-quick-link dashboard-quick-link--grades" href="/html/my-grades.html">
+                  <span class="quick-link-icon" aria-hidden="true"><i class="fa-solid fa-chart-line"></i></span>
+                  <span class="quick-link-label">My Grades</span>
+                </a>
+                <a class="dashboard-quick-link dashboard-quick-link--timetable" href="/html/my-timetable.html">
+                  <span class="quick-link-icon" aria-hidden="true"><i class="fa-solid fa-calendar-days"></i></span>
+                  <span class="quick-link-label">Timetable</span>
+                </a>
+                <a class="dashboard-quick-link dashboard-quick-link--reports" href="/html/my-report-cards.html">
+                  <span class="quick-link-icon" aria-hidden="true"><i class="fa-solid fa-file-lines"></i></span>
+                  <span class="quick-link-label">Report Cards</span>
+                </a>
+                <a class="dashboard-quick-link dashboard-quick-link--fees" href="/html/my-fees.html">
+                  <span class="quick-link-icon" aria-hidden="true"><i class="fa-solid fa-wallet"></i></span>
+                  <span class="quick-link-label">My Fees</span>
+                </a>
+              </div>
+            </nav>
           </div>
-          <div class="announcement-preview" id="announcementPreviewContainer" aria-live="polite">
-            <div class="announcement-item"><p>Loading announcements...</p></div>
-          </div>
-        </section>
+
+          <section class="announcement-cards" aria-labelledby="announcementsHeading">
+            <div class="card-header">
+              <div class="card-header-title-group">
+                <span class="announcements-header-icon" aria-hidden="true">
+                  <i class="fa-solid fa-bullhorn"></i>
+                </span>
+                <h3 id="announcementsHeading">School Announcements</h3>
+              </div>
+            </div>
+            <div class="announcement-preview" id="announcementPreviewContainer" aria-live="polite">
+              <div class="announcement-item"><p>Loading announcements...</p></div>
+            </div>
+          </section>
+        </div>
       </main>
     </div>
 

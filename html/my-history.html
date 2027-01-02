@@ -37,11 +37,23 @@
   </head>
   <body>
     <div class="container">
-      <div class="header-section">
-        <h1>My Transfer History</h1>
-      </div>
+      <header class="header-section">
+        <div class="header-copy">
+          <h1>My Transfer History</h1>
+          <p class="subtitle">Archived attendance, grades, fees, and payments from previous schools.</p>
+        </div>
+        <button
+          id="refreshTransferHistory"
+          type="button"
+          class="history-refresh-button"
+          aria-label="Refresh transfer history"
+          title="Refresh transfer history"
+        >
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+        </button>
+      </header>
 
-      <div class="toolbar" aria-label="Filter transfer history">
+      <section class="toolbar" aria-label="Filter transfer history">
         <label class="history-search-field">
           <span>Search records</span>
           <input
@@ -51,9 +63,6 @@
             autocomplete="off"
           />
         </label>
-        <button id="refreshTransferHistory" type="button" class="history-refresh-button" aria-label="Refresh transfer history">
-          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-        </button>
         <label>
           <span>School</span>
           <select id="historySchoolFilter">
@@ -112,7 +121,7 @@
           class="history-result-count"
           aria-live="polite"
         ></p>
-      </div>
+      </section>
 
       <section
         id="transferHistoryList"

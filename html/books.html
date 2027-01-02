@@ -37,25 +37,36 @@
         <div id="booksPageNotice" class="books-page-notice" role="status" aria-live="polite" hidden></div>
 
         <div class="catalog-container" id="booksCatalog">
-
-          <div class="catalog-header">
-            <h2>Library Catalog</h2>
-            <button id="refreshBooksCatalog" class="books-refresh-button" type="button" aria-label="Refresh books and recheck enrollment">
+          <header class="catalog-header">
+            <div class="catalog-title-group">
+              <h1>Library Catalog</h1>
+              <p class="catalog-subtitle">Browse school library books, shelf locations, and borrowing history.</p>
+            </div>
+            <button
+              id="refreshBooksCatalog"
+              class="books-refresh-button"
+              type="button"
+              aria-label="Refresh books and recheck enrollment"
+              title="Refresh library catalog"
+            >
               <i class="fa-solid fa-rotate" aria-hidden="true"></i>
             </button>
+          </header>
+
+          <div class="catalog-toolbar">
             <div class="catalog-search-box">
-              <i class="fa-solid fa-magnifying-glass"></i>
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
               <input
-                type="text"
+                type="search"
                 id="catalogSearchInput"
+                aria-label="Search library books"
                 placeholder="Search by title, author, or category..."
+                autocomplete="off"
               />
             </div>
           </div>
 
-          <div id="bookCardGrid" class="book-card-grid">
-
-          </div>
+          <div id="bookCardGrid" class="book-card-grid"></div>
           <div class="books-pagination">
             <button id="nextBooksPage" type="button" hidden>Next</button>
           </div>

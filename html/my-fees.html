@@ -33,12 +33,25 @@
   </head>
   <body>
     <div class="container">
-      <div class="header-section">
-        <h1>School Fees & Payment History</h1>
-      </div>
+      <header class="header-section">
+        <div class="header-copy">
+          <h1>School Fees &amp; Payment History</h1>
+          <p class="subtitle">Track your fee balances, item breakdowns, and payment receipts.</p>
+        </div>
+        <button
+          id="refreshStudentFees"
+          type="button"
+          class="fees-refresh-button"
+          aria-label="Refresh fee records"
+          title="Refresh fee records"
+        >
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+        </button>
+      </header>
 
-      <div class="toolbar" aria-label="Filter fee records">
+      <section class="toolbar" aria-label="Filter fee records">
         <div class="filter-group">
+          <label class="filter-label" for="filterAcademicYear">Academic Year</label>
           <select
             id="filterAcademicYear"
             class="form-control"
@@ -49,6 +62,7 @@
         </div>
 
         <div class="filter-group">
+          <label class="filter-label" for="filterClass">Class</label>
           <select
             id="filterClass"
             class="form-control"
@@ -58,7 +72,8 @@
           </select>
         </div>
 
-        <div class="filter-group">
+        <div class="filter-group filter-group--semester">
+          <label class="filter-label" for="filterTerm">Semester</label>
           <select
             id="filterTerm"
             aria-label="Filter by semester"
@@ -69,24 +84,23 @@
             <option value="2">2nd Semester</option>
           </select>
         </div>
-        <button id="refreshStudentFees" type="button" class="fees-refresh-button" aria-label="Refresh fee records">
-          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-        </button>
-      </div>
+      </section>
 
-      <div class="card">
-        <h2>Fee Structures & Balances</h2>
+      <section id="feesSummaryGrid" class="stats-grid" aria-label="Fees overview" hidden></section>
+
+      <section class="card">
+        <h2>Fee Structures &amp; Balances</h2>
         <div id="studentFeesContainer">
           <div class="empty-state">Loading your fee records...</div>
         </div>
-      </div>
+      </section>
 
-      <div class="card">
+      <section class="card">
         <h2>Payment Transaction History</h2>
         <div id="paymentTransactionsContainer">
           <div class="empty-state">Loading your payment history...</div>
         </div>
-      </div>
+      </section>
     </div>
 
     <div id="toastContainer" class="toast-container"></div>

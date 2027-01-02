@@ -37,105 +37,128 @@
   </head>
   <body>
     <section class="my-profiles-page" id="myProfile">
-      <div class="page-header">
-        <h2>My Profile</h2>
-      </div>
+      <header class="page-header">
+        <div class="page-header-copy">
+          <h1>My Profile</h1>
+          <p class="page-subtitle">
+            Manage your student photo, contact details, and password.
+          </p>
+        </div>
 
-      <form id="myProfileForm" class="my-profiles-form">
-        <div class="form-section" id="profileInformationSection">
-          <p
-            id="profileInformationNotice"
-            class="profile-information-notice"
-            hidden
-          ></p>
+        <button
+          id="refreshMyProfile"
+          class="my-profile-refresh"
+          type="button"
+          aria-label="Refresh profile information"
+          title="Refresh profile"
+        >
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+        </button>
+      </header>
 
-          <div class="avatar-upload-group">
-            <div class="avatar-edit-container">
-              <div class="my-profile-upload">
-                <img
-                  id="profileAvatar"
-                  class="profile-avatar"
-                  src="/icons/student-avatar-default.svg"
-                  alt="Profile photo"
-                  data-fallback-src="/icons/student-avatar-default.svg"
-                />
+      <div class="profile-layout-grid">
+        <form id="myProfileForm" class="my-profiles-form">
+          <div class="form-section" id="profileInformationSection">
+            <div class="section-heading">
+              <h3>Personal Information</h3>
+              <p>Keep your student photo and contact details up to date.</p>
+            </div>
 
-                <div class="avatar-upload-actions" id="profilePhotoActions">
-                  <label for="myProfilePhoto" class="btn-secondary upload-btn">
-                    <i class="bx bx-upload"></i> Change Photo
-                  </label>
-                  <button
-                    type="button"
-                    id="deleteProfilePhotoBtn"
-                    class="btn-secondary delete-photo-btn"
-                    hidden
-                  >
-                    <i class="bx bx-trash"></i> Delete Photo
-                  </button>
-                  <input
-                    type="file"
-                    id="myProfilePhoto"
-                    accept="image/*"
-                    hidden
+            <p
+              id="profileInformationNotice"
+              class="profile-information-notice"
+              hidden
+            ></p>
+
+            <div class="avatar-upload-group">
+              <div class="avatar-edit-container">
+                <div class="my-profile-upload">
+                  <img
+                    id="profileAvatar"
+                    class="profile-avatar"
+                    src="/icons/student-avatar-default.svg"
+                    alt="Profile photo"
+                    data-fallback-src="/icons/student-avatar-default.svg"
                   />
+
+                  <div class="avatar-upload-actions" id="profilePhotoActions">
+                    <label for="myProfilePhoto" class="btn-secondary upload-btn">
+                      <i class="fa-solid fa-camera" aria-hidden="true"></i> Change Photo
+                    </label>
+                    <button
+                      type="button"
+                      id="deleteProfilePhotoBtn"
+                      class="btn-secondary delete-photo-btn"
+                      hidden
+                    >
+                      <i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete Photo
+                    </button>
+                    <input
+                      type="file"
+                      id="myProfilePhoto"
+                      accept="image/*"
+                      hidden
+                    />
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="fullName">Full Name</label>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="fullName">Full Name</label>
 
-              <input
-                type="text"
-                id="fullName"
-                placeholder="Enter Full Name"
-                required
-              />
+                <input
+                  type="text"
+                  id="fullName"
+                  placeholder="Enter Full Name"
+                  autocomplete="name"
+                  required
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="emailAddress">Email Address</label>
+
+                <input
+                  type="email"
+                  id="emailAddress"
+                  placeholder="Enter Email Address"
+                  autocomplete="email"
+                  required
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="phoneNumber">Phone Number</label>
+
+                <input
+                  type="tel"
+                  id="phoneNumber"
+                  placeholder="Enter Phone Number"
+                  autocomplete="tel"
+                  required
+                />
+              </div>
             </div>
 
-            <div class="form-group">
-              <label for="emailAddress">Email Address</label>
-
-              <input
-                type="email"
-                id="emailAddress"
-                placeholder="Enter Email Address"
-                required
-              />
-            </div>
-
-            <div class="form-group">
-              <label for="phoneNumber">Phone Number</label>
-
-              <input
-                type="tel"
-                id="phoneNumber"
-                placeholder="Enter Phone Number"
-                required
-              />
+            <div class="form-actions">
+              <button type="reset" class="cancel-btn" id="resetProfileInfo">
+                Reset
+              </button>
+              <button type="submit" id="saveProfileInfo" class="save-btn">
+                Save Changes
+              </button>
             </div>
           </div>
+        </form>
 
-          <div class="form-actions">
-            <button type="reset" class="cancel-btn" id="resetProfileInfo">
-              Reset
-            </button>
-            <button type="submit" id="saveProfileInfo" class="save-btn">
-              Save Changes
-            </button>
-          </div>
-        </div>
-      </form>
-
-      <button id="refreshMyProfile" class="my-profile-refresh" type="button" aria-label="Refresh profile information">
-        <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-      </button>
-
-      <form id="changeMyPassword" class="my-profiles-form">
-        <div class="form-section">
-          <h3>Change Password</h3>
+        <form id="changeMyPassword" class="my-profiles-form">
+          <div class="form-section">
+            <div class="section-heading">
+              <h3>Change Password</h3>
+              <p>Use 12–20 characters with upper/lowercase letters and a symbol.</p>
+            </div>
 
           <div class="form-grid">
             <div class="form-group">
@@ -146,6 +169,7 @@
                   type="password"
                   id="currentPassword"
                   placeholder="Enter Current Password"
+                  autocomplete="current-password"
                   required
                 />
 
@@ -182,6 +206,7 @@
                   type="password"
                   id="newPassword"
                   placeholder="Enter New Password"
+                  autocomplete="new-password"
                   required
                 />
 
@@ -218,6 +243,7 @@
                   type="password"
                   id="confirmPassword"
                   placeholder="Confirm Password"
+                  autocomplete="new-password"
                   required
                 />
 
@@ -253,7 +279,8 @@
             <button type="submit" class="savepassword-btn">Save Changes</button>
           </div>
         </div>
-      </form>
+        </form>
+      </div>
     </section>
 
     <div id="toastContainer" class="toast-container"></div>

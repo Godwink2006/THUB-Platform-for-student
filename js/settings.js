@@ -39,34 +39,34 @@ async function initSettingsPage() {
   try {
     if (containerEl) {
       const allCardsHTML = `
-        <a class="settings-link-row" href="my-profile.html">
+        <a class="settings-link-row settings-link-row--profile" href="my-profile.html">
           <span class="settings-link-icon"><i class="fa-solid fa-user" aria-hidden="true"></i></span>
-          <h2>My Profile</h2>
+          <span class="settings-row-copy"><strong>My Profile</strong><small>Personal details &amp; photo</small></span>
           <i class="fa-solid fa-chevron-right settings-link-arrow" aria-hidden="true"></i>
         </a>
-        <button type="button" class="settings-link-row app-theme-toggle" id="appThemeToggle" role="switch" aria-label="Switch to dark mode" aria-checked="false" aria-pressed="false" title="Switch to dark mode">
+        <button type="button" class="settings-link-row settings-link-row--appearance app-theme-toggle" id="appThemeToggle" role="switch" aria-label="Switch to dark mode" aria-checked="false" aria-pressed="false" title="Switch to dark mode">
           <span class="settings-link-icon"><i class="fa-solid fa-palette" aria-hidden="true"></i></span>
           <span class="settings-row-copy"><strong>Appearance</strong><small>Light or dark theme</small></span>
           <span class="settings-appearance-switch" aria-hidden="true"><span class="settings-appearance-thumb"></span></span>
         </button>
-        <a class="settings-link-row" href="school-information.html">
+        <a class="settings-link-row settings-link-row--school" href="school-information.html">
           <span class="settings-link-icon"><i class="fa-solid fa-school" aria-hidden="true"></i></span>
-          <h2>School Information</h2>
+          <span class="settings-row-copy"><strong>School Information</strong><small>Contacts, campus &amp; leadership</small></span>
           <i class="fa-solid fa-chevron-right settings-link-arrow" aria-hidden="true"></i>
         </a>
-        <a class="settings-link-row" href="legal.html?from=settings">
+        <a class="settings-link-row settings-link-row--legal" href="legal.html?from=settings">
           <span class="settings-link-icon"><i class="fa-solid fa-file-contract" aria-hidden="true"></i></span>
-          <span class="settings-row-copy"><strong>Pilot Terms &amp; Privacy</strong><small>Beta agreement &amp; data privacy notice</small></span>
+          <span class="settings-row-copy"><strong>Pilot Terms &amp; Privacy</strong><small>Beta agreement &amp; data notice</small></span>
           <i class="fa-solid fa-chevron-right settings-link-arrow" aria-hidden="true"></i>
         </a>
-        <div class="settings-link-row settings-notifications-row">
+        <div class="settings-link-row settings-link-row--notifications settings-notifications-row">
           <span class="settings-link-icon"><i class="fa-solid fa-bell" aria-hidden="true"></i></span>
           <span class="settings-row-copy"><strong>Push Notifications</strong><small class="settings-action-status" id="pushNotificationStatus" aria-live="polite">Checking this device…</small></span>
           <button id="enablePushNotificationsBtn" type="button" class="settings-notification-action" role="switch" aria-label="Enable push notifications on this device" aria-checked="false" aria-pressed="false">Enable</button>
         </div>
         <button id="clearBrowserDataBtn" type="button" class="settings-link-row settings-logout-row">
           <span class="settings-link-icon"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></span>
-          <h2>Log Out</h2>
+          <span class="settings-row-copy"><strong>Log Out</strong><small>Sign out on this device</small></span>
           <i class="fa-solid fa-chevron-right settings-link-arrow" aria-hidden="true"></i>
         </button>
       `;

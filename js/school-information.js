@@ -276,7 +276,9 @@ function setText(id, val) {
   const el = document.getElementById(id);
   if (!el) return;
   const value = typeof val === "string" ? val.trim() : val;
-  el.textContent = value ? String(value) : "Not provided";
+  const hasValue = Boolean(value);
+  el.textContent = hasValue ? String(value) : "Not provided";
+  el.classList.toggle("is-empty", !hasValue);
 }
 
 document.addEventListener("DOMContentLoaded", async () => {

@@ -35,28 +35,37 @@
   <body>
     <div class="app-container">
       <main class="main-content notifications-page">
-        <div class="notifications-header">
-          <h1 class="page-title">Notifications</h1>
-        </div>
+        <header class="notifications-header">
+          <div class="notifications-header-copy">
+            <h1 class="page-title">Notifications</h1>
+            <p class="notifications-subtitle">School announcements, grade updates, fee reminders, and class notices.</p>
+          </div>
+          <button
+            id="refreshNotifications"
+            class="notifications-refresh-button"
+            type="button"
+            aria-label="Refresh notifications"
+            title="Refresh notifications"
+          >
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+          </button>
+        </header>
 
-        <div class="notif-tabs-container">
+        <section class="notif-tabs-container" aria-label="Notification filters and actions">
           <div
             class="notif-filter-tabs"
             role="group"
             aria-label="Filter notifications"
           >
-            <button class="notif-tab active" data-filter="all">All</button>
-            <button class="notif-tab" data-filter="unread">Unread</button>
-            <button class="notif-tab" data-filter="read">Read</button>
+            <button type="button" class="notif-tab active" data-filter="all">All</button>
+            <button type="button" class="notif-tab" data-filter="unread">Unread</button>
+            <button type="button" class="notif-tab" data-filter="read">Read</button>
           </div>
-          <button id="markAllReadBtn" class="btn-primary-action">
+          <button id="markAllReadBtn" type="button" class="btn-primary-action">
             <i class="fa-solid fa-check-double" aria-hidden="true"></i>
             <span>Mark all read</span>
           </button>
-          <button id="refreshNotifications" class="notifications-refresh-button" type="button" aria-label="Refresh notifications">
-            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-          </button>
-        </div>
+        </section>
 
         <div id="fullNotificationList" class="notifications-card-list">
           <div class="notifications-loading-state">

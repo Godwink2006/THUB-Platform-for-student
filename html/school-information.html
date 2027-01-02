@@ -37,39 +37,61 @@
   </head>
   <body>
     <section class="settings-page" id="schoolInformationPage">
-      <div class="page-header">
-        <h2>School Information</h2>
-      </div>
+      <header class="page-header">
+        <div class="page-header-copy">
+          <h1>School Information</h1>
+          <p class="page-subtitle">
+            View your school's profile, contact details, and leadership.
+          </p>
+        </div>
+
+        <button
+          id="refreshSchoolInformation"
+          class="school-information-refresh"
+          type="button"
+          aria-label="Refresh school information"
+          title="Refresh school information"
+        >
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+        </button>
+      </header>
 
       <div id="formLoader" class="form-loader">
-        <div class="spinner"></div>
+        <div class="spinner" aria-hidden="true"></div>
         <p>Loading school information…</p>
       </div>
 
       <div id="schoolInformationNotice" class="school-information-notice" role="status" hidden></div>
 
       <div id="schoolInformationView" class="school-information-view" hidden>
-        <div class="school-profile-intro">
-          <img
-            id="schoolLogoPreview"
-            class="school-logo"
-            src="/icons/school-avatar-default.svg"
-            alt="School logo"
-            data-fallback-src="/icons/school-avatar-default.svg"
-          />
-          <div>
-            <h1 id="schoolNameValue">—</h1>
-            <p id="schoolMottoValue" class="school-motto">—</p>
+        <div class="school-hero-card">
+          <div class="school-profile-intro">
+            <img
+              id="schoolLogoPreview"
+              class="school-logo"
+              src="/icons/school-avatar-default.svg"
+              alt="School logo"
+              data-fallback-src="/icons/school-avatar-default.svg"
+            />
+            <div class="school-profile-copy">
+              <span class="school-hero-eyebrow">
+                <i class="fa-solid fa-school" aria-hidden="true"></i>
+                Your School
+              </span>
+              <h2 id="schoolNameValue">—</h2>
+              <p id="schoolMottoValue" class="school-motto">—</p>
+            </div>
           </div>
         </div>
 
-        <button id="refreshSchoolInformation" class="school-information-refresh" type="button" aria-label="Refresh school information">
-          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-        </button>
-
         <div class="school-details-card">
-          <section class="school-info-section" aria-labelledby="generalInfoHeading">
-            <h2 id="generalInfoHeading"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> General information</h2>
+          <section class="school-info-section school-info-section--general" aria-labelledby="generalInfoHeading">
+            <h2 id="generalInfoHeading">
+              <span class="section-icon section-icon--general" aria-hidden="true">
+                <i class="fa-solid fa-building-columns"></i>
+              </span>
+              <span>General information</span>
+            </h2>
             <dl class="school-info-list">
               <div class="school-info-item"><dt>Email</dt><dd id="schoolEmailValue">—</dd></div>
               <div class="school-info-item"><dt>Alternative phone</dt><dd id="alternativePhoneValue">—</dd></div>
@@ -80,8 +102,13 @@
             </dl>
           </section>
 
-          <section class="school-info-section" aria-labelledby="leadershipHeading">
-            <h2 id="leadershipHeading"><i class="fa-solid fa-user-tie" aria-hidden="true"></i> Principal / Head Teacher</h2>
+          <section class="school-info-section school-info-section--leadership" aria-labelledby="leadershipHeading">
+            <h2 id="leadershipHeading">
+              <span class="section-icon section-icon--leadership" aria-hidden="true">
+                <i class="fa-solid fa-user-tie"></i>
+              </span>
+              <span>Principal / Head Teacher</span>
+            </h2>
             <dl class="school-info-list">
               <div class="school-info-item"><dt>Full name</dt><dd id="principalNameValue">—</dd></div>
               <div class="school-info-item"><dt>Email</dt><dd id="principalEmailValue">—</dd></div>
@@ -89,8 +116,13 @@
             </dl>
           </section>
 
-          <section class="school-info-section" aria-labelledby="schoolDetailsHeading">
-            <h2 id="schoolDetailsHeading"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> School details</h2>
+          <section class="school-info-section school-info-section--details" aria-labelledby="schoolDetailsHeading">
+            <h2 id="schoolDetailsHeading">
+              <span class="section-icon section-icon--details" aria-hidden="true">
+                <i class="fa-solid fa-graduation-cap"></i>
+              </span>
+              <span>School details</span>
+            </h2>
             <dl class="school-info-list">
               <div class="school-info-item"><dt>School type</dt><dd id="schoolTypeValue">—</dd></div>
               <div class="school-info-item"><dt>Education level</dt><dd id="educationLevelValue">—</dd></div>

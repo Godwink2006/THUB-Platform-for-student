@@ -269,10 +269,77 @@ function fillFeeFilter(select, placeholder, values, optionsConfig = {}) {
     select.value = "";
   }
 }
+function renderFeesSummary(fees) {
+  const summaryGrid = document.getElementById("feesSummaryGrid");
+  if (!summaryGrid) return;
+
+  if (!Array.isArray(fees) || !fees.length) {
+    summaryGrid.hidden = true;
+    summaryGrid.innerHTML = "";
+    return;
+  }
+
+  const currencies = [...new Set(fees.map((fee) => String(fee.currency_code || "").trim().toUpperCase()))];
+  if (currencies.length !== 1) {
+    summaryGrid.hidden = true;
+    summaryGrid.innerHTML = "";
+    return;
+  }
+
+  const currencyCode = fees[0].currency_code;
+  let totalFees = 0;
+  let totalPaid = 0;
+  let totalBalance = 0;
+
+  fees.forEach((fee) => {
+    const fTotal = Number(fee.total_fees);
+    const fPaid = Number(fee.total_paid);
+    const fBal = Number(fee.balance);
+    if (Number.isFinite(fTotal)) totalFees += fTotal;
+    if (Number.isFinite(fPaid)) totalPaid += fPaid;
+    if (Number.isFinite(fBal)) totalBalance += fBal;
+  });
+
+  const balanceClass = totalBalance > 0 ? "amount-balance" : "amount-paid";
+  summaryGrid.innerHTML = `
+    <div class="stat-card stat-card--balance">
+      <div class="stat-card-top">
+        <span class="stat-label">Balance Due</span>
+        <span class="stat-icon ${totalBalance > 0 ? "stat-icon--balance" : "stat-icon--paid"}" aria-hidden="true">
+          <i class="fa-solid fa-wallet"></i>
+        </span>
+      </div>
+      <div class="stat-value ${balanceClass}">${escapeHTML(window.formatSchoolMoney(totalBalance, currencyCode))}</div>
+      <span class="stat-sub">${totalBalance > 0 ? "Remaining balance for selection" : "Cleared for this selection"}</span>
+    </div>
+    <div class="stat-card stat-card--total">
+      <div class="stat-card-top">
+        <span class="stat-label">Total Fees</span>
+        <span class="stat-icon stat-icon--total" aria-hidden="true">
+          <i class="fa-solid fa-file-invoice-dollar"></i>
+        </span>
+      </div>
+      <div class="stat-value">${escapeHTML(window.formatSchoolMoney(totalFees, currencyCode))}</div>
+      <span class="stat-sub">${fees.length} ${fees.length === 1 ? "fee record" : "fee records"}</span>
+    </div>
+    <div class="stat-card stat-card--paid">
+      <div class="stat-card-top">
+        <span class="stat-label">Total Paid</span>
+        <span class="stat-icon stat-icon--paid" aria-hidden="true">
+          <i class="fa-solid fa-circle-check"></i>
+        </span>
+      </div>
+      <div class="stat-value amount-paid">${escapeHTML(window.formatSchoolMoney(totalPaid, currencyCode))}</div>
+      <span class="stat-sub">Confirmed payments applied</span>
+    </div>
+  `;
+  summaryGrid.hidden = false;
+}
+
 function renderFeesTable(fees, container) {
   let html = `
     <div class="table-responsive">
-      <table>
+      <table class="fees-table">
         <thead>
           <tr>
             <th>Academic Period</th>
@@ -292,7 +359,7 @@ function renderFeesTable(fees, container) {
     const termName = fee.terms?.name || "-";
     const className = fee.classes?.name || "-";
 
-    let breakdownHtml = `<span style="color: var(--text-muted); font-style: italic;">No items specified</span>`;
+    let breakdownHtml = `<span class="fee-empty-items">No items specified</span>`;
     if (fee.fee_breakdown) {
       try {
         const items =
@@ -300,7 +367,7 @@ function renderFeesTable(fees, container) {
             ? JSON.parse(fee.fee_breakdown)
             : fee.fee_breakdown;
         if (Array.isArray(items) && items.length > 0) {
-          breakdownHtml = `<ul class="breakdown-list" style="margin:0; padding-left:15px;">`;
+          breakdownHtml = `<ul class="breakdown-list">`;
           items.forEach((item) => {
             const itemName = item.fee_name || "Fee Item";
             const itemAmount = item.amount || 0;
@@ -314,16 +381,16 @@ function renderFeesTable(fees, container) {
     }
 
     const statusDisplay = String(fee.status || "Unpaid");
-    const normalizedStatus = statusDisplay.toLowerCase();
-    const statusClass = ["paid", "unpaid", "partial"].includes(
-      normalizedStatus,
-    )
-      ? normalizedStatus
-      : "unknown";
+    const normalizedStatus = statusDisplay.trim().toLowerCase();
+    const statusClass = normalizedStatus.includes("partial")
+      ? "partial"
+      : ["paid", "unpaid"].includes(normalizedStatus)
+        ? normalizedStatus
+        : "unknown";
 
     html += `
       <tr>
-        <td><strong>${escapeHTML(yearLabel)}</strong><br><span style="color: var(--text-muted); font-size: 13px;">${escapeHTML(termName)}</span></td>
+        <td><strong class="fee-year-title">${escapeHTML(yearLabel)}</strong><span class="fee-term-sub">${escapeHTML(termName)}</span></td>
         <td>${escapeHTML(className)}</td>
         <td>${breakdownHtml}</td>
         <td class="amount-bold">${window.formatSchoolMoney(fee.total_fees, fee.currency_code)}</td>
@@ -356,17 +423,20 @@ function renderSelectedStudentFees() {
   );
 
   if (!cachedStudentFees.length) {
+    renderFeesSummary([]);
     feesContainer.innerHTML = '<div class="empty-state">No fee records found.</div>';
     txContainer.innerHTML = '<div class="empty-state">No payment transaction records found.</div>';
     return;
   }
 
   if (!fees.length) {
+    renderFeesSummary([]);
     feesContainer.innerHTML = '<div class="empty-state">No fee records match the selected filters.</div>';
     txContainer.innerHTML = '<div class="empty-state">No payment transaction records match the selected fees.</div>';
     return;
   }
 
+  renderFeesSummary(fees);
   renderFeesTable(fees, feesContainer);
   renderStudentTransactions(fees, txContainer);
 }
@@ -400,7 +470,7 @@ function renderStudentTransactions(fees, txContainer) {
     </tr>`;
   }).join("");
 
-  txContainer.innerHTML = `<div class="table-responsive"><table>
+  txContainer.innerHTML = `<div class="table-responsive"><table class="transactions-table">
     <thead><tr><th>Date</th><th>Payment Method</th><th>Reference No.</th><th>Allocated Items</th><th>Total Paid</th></tr></thead>
     <tbody>${rows}</tbody></table></div>`;
 }

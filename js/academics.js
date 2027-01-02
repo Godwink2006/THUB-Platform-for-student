@@ -8,19 +8,60 @@ let academicsRealtimePhotoUpdates = {};
 
 function renderAcademicsLinks(container) {
   const links = [
-    ["My Attendance", "my-attendance.html", "fa-calendar-check"],
-    ["My Grades", "my-grades.html", "fa-chart-column"],
-    ["Report Cards & Grade Sheets", "my-report-cards.html", "fa-file-lines"],
-    ["My Fees", "my-fees.html", "fa-wallet"],
-    ["My Transfer History", "my-history.html", "fa-right-left"],
-    ["My Timetable", "my-timetable.html", "fa-calendar-days"],
+    [
+      "My Attendance",
+      "Daily logs, attendance rate, and subject breakdown.",
+      "my-attendance.html",
+      "fa-calendar-check",
+      "attendance",
+    ],
+    [
+      "My Grades",
+      "Published scores, category averages, and term standing.",
+      "my-grades.html",
+      "fa-chart-column",
+      "grades",
+    ],
+    [
+      "Report Cards & Grade Sheets",
+      "Official published report cards and printable sheets.",
+      "my-report-cards.html",
+      "fa-file-lines",
+      "reports",
+    ],
+    [
+      "My Fees",
+      "Fee structures, balances due, and payment receipts.",
+      "my-fees.html",
+      "fa-wallet",
+      "fees",
+    ],
+    [
+      "My Transfer History",
+      "Archived records transferred from previous schools.",
+      "my-history.html",
+      "fa-right-left",
+      "history",
+    ],
+    [
+      "My Timetable",
+      "Weekly schedule, class periods, breaks, and teachers.",
+      "my-timetable.html",
+      "fa-calendar-days",
+      "timetable",
+    ],
   ];
 
   container.innerHTML = links
-    .map(([title, href, icon]) => `
-      <a class="academic-link-row" href="${href}">
-        <i class="fa-solid ${icon} academic-link-icon" aria-hidden="true"></i>
-        <h2>${title}</h2>
+    .map(([title, description, href, icon, tone]) => `
+      <a class="academic-link-row academic-link-row--${tone}" href="${href}">
+        <span class="academic-link-icon" aria-hidden="true">
+          <i class="fa-solid ${icon}"></i>
+        </span>
+        <span class="academic-link-body">
+          <h2>${title}</h2>
+          <p>${description}</p>
+        </span>
         <i class="fa-solid fa-chevron-right academic-link-arrow" aria-hidden="true"></i>
       </a>
     `)

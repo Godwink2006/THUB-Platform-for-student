@@ -34,25 +34,37 @@
   <body>
     <div class="academics-container">
       <main class="settings-main-content">
-        <header class="settings-school-header">
-          <img
-            class="settings-school-photo"
-            id="settingsSchoolPhoto"
-            src="/icons/school-avatar-default.svg"
-            alt="School photo"
-            style="visibility:hidden"
-            data-fallback-src="/icons/school-avatar-default.svg"
-          />
-          <h1 id="settingsSchoolName">My School</h1>
-          <p id="settingsSchoolMotto"></p>
-          <button id="refreshSettingsSchool" class="settings-refresh-button" type="button" aria-label="Refresh school information">
-            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-          </button>
-        </header>
+        <div class="settings-shell">
+          <header class="settings-school-header">
+            <div class="settings-school-identity">
+              <img
+                class="settings-school-photo"
+                id="settingsSchoolPhoto"
+                src="/icons/school-avatar-default.svg"
+                alt="School photo"
+                style="visibility:hidden"
+                data-fallback-src="/icons/school-avatar-default.svg"
+              />
+              <div class="settings-school-copy">
+                <h1 id="settingsSchoolName">My School</h1>
+                <p id="settingsSchoolMotto"></p>
+              </div>
+            </div>
+            <button
+              id="refreshSettingsSchool"
+              class="settings-refresh-button"
+              type="button"
+              aria-label="Refresh school information"
+              title="Refresh settings"
+            >
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            </button>
+          </header>
 
-        <script src="/js/settings-preload.js"></script>
+          <script src="/js/settings-preload.js"></script>
 
-        <section class="setting-cards" id="settingsContainer"></section>
+          <section class="setting-cards" id="settingsContainer" aria-label="Settings options"></section>
+        </div>
       </main>
     </div>
 

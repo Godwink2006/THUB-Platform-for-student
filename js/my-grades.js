@@ -613,11 +613,30 @@ async function renderSelectedStudentGrades() {
 
       let html = renderStudentGradesStats(records);
       grouped.forEach((items, subjectName) => {
+        let subjectScoreTotal = 0;
+        let subjectMaxTotal = 0;
+        let hasNumericScores = false;
+        items.forEach((item) => {
+          const scoreNum = Number(item.score);
+          const weightNum = Number(item.weight);
+          if (Number.isFinite(scoreNum) && Number.isFinite(weightNum) && weightNum > 0) {
+            subjectScoreTotal += scoreNum;
+            subjectMaxTotal += weightNum;
+            hasNumericScores = true;
+          }
+        });
+        const subjectSummaryText = hasNumericScores
+          ? `${Number(subjectScoreTotal.toFixed(2))} / ${Number(subjectMaxTotal.toFixed(2))}`
+          : `${items.length} ${items.length === 1 ? "grade" : "grades"}`;
+
         html += `
           <div class="card grade-subject-card">
-            <h3>${escapeHTML(subjectName)}</h3>
+            <div class="grade-subject-header">
+              <h3>${escapeHTML(subjectName)}</h3>
+              <span class="grade-subject-badge">${escapeHTML(subjectSummaryText)}</span>
+            </div>
             <div class="table-responsive">
-              <table class="table" style="width:100%;border-collapse:collapse;min-width:480px;">
+              <table class="table">
                 <thead>
                   <tr><th>Category</th><th>Score</th><th>Max Marks</th><th>Entered by</th></tr>
                 </thead>
@@ -673,7 +692,7 @@ async function renderSelectedStudentGrades() {
 function renderStudentGradeAuthor(profile, profileId, isHistorical = false) {
   if (!profile) {
     if (isHistorical) {
-      return `<span><strong>Historical Record</strong><small style="display:block;color:#718096;">Prior assessment entry</small></span>`;
+      return `<span><strong>Historical Record</strong><small class="grade-author-meta">Prior assessment entry</small></span>`;
     }
     return `<span class="table-muted">${profileId ? "Name unavailable" : "Unknown"}</span>`;
   }
@@ -687,7 +706,7 @@ function renderStudentGradeAuthor(profile, profileId, isHistorical = false) {
     : "";
   const details = [role, staffId].filter(Boolean).join(" · ");
 
-  return `<span><strong>${name}</strong>${details ? `<small style="display:block;color:#718096;">${details}</small>` : ""}</span>`;
+  return `<span><strong>${name}</strong>${details ? `<small class="grade-author-meta">${details}</small>` : ""}</span>`;
 }
 
 function renderStudentGradesStats(records) {
@@ -739,18 +758,33 @@ function renderStudentGradesStats(records) {
 
   return `
     <div class="stats-grid">
-      <div class="stat-card">
-        <span class="stat-label">Average Category Score</span>
+      <div class="stat-card stat-card--avg">
+        <div class="stat-card-top">
+          <span class="stat-label">Average Category Score</span>
+          <span class="stat-icon stat-icon--avg" aria-hidden="true">
+            <i class="fa-solid fa-chart-line"></i>
+          </span>
+        </div>
         <span class="stat-value ${gradeClass}">${validCount > 0 ? avgPct.toFixed(1) + "%" : "-"}</span>
         <span class="stat-sub">${validCount > 0 ? `Grade ${letterGrade} performance` : "No scores yet"}</span>
       </div>
-      <div class="stat-card">
-        <span class="stat-label">Total Points</span>
-        <span class="stat-value" style="color: #2563eb;">${totalScore}${totalMax > 0 ? ` <small style="font-size:1rem;color:#8b99ad;">/ ${totalMax}</small>` : ""}</span>
+      <div class="stat-card stat-card--points">
+        <div class="stat-card-top">
+          <span class="stat-label">Total Points</span>
+          <span class="stat-icon stat-icon--points" aria-hidden="true">
+            <i class="fa-solid fa-star"></i>
+          </span>
+        </div>
+        <span class="stat-value text-blue">${Number(totalScore.toFixed(2))}${totalMax > 0 ? ` <small class="stat-max-sub">/ ${Number(totalMax.toFixed(2))}</small>` : ""}</span>
         <span class="stat-sub">Cumulative marks scored</span>
       </div>
-      <div class="stat-card">
-        <span class="stat-label">Assessment Categories</span>
+      <div class="stat-card stat-card--count">
+        <div class="stat-card-top">
+          <span class="stat-label">Assessment Categories</span>
+          <span class="stat-icon stat-icon--count" aria-hidden="true">
+            <i class="fa-solid fa-list-check"></i>
+          </span>
+        </div>
         <span class="stat-value">${validCount}</span>
         <span class="stat-sub">${validCount > 0 ? `${passedCount} of ${validCount} passed (≥70%)` : "Recorded grades"}</span>
       </div>

@@ -34,34 +34,48 @@
   <body>
     <div class="academics-container">
       <main class="academics-main-content">
-        <header class="academics-profile-header">
-          <div class="academics-photo-stack" aria-label="Student and school photos">
-            <img
-              id="academicsSchoolPhoto"
-              class="academics-school-photo"
-              src="/icons/school-avatar-default.svg"
-              alt="School photo"
-              data-fallback-src="/icons/school-avatar-default.svg"
-            />
-            <img
-              id="academicsStudentPhoto"
-              class="academics-student-photo"
-              src="/icons/student-avatar-default.svg"
-              alt="Student photo"
-              data-fallback-src="/icons/student-avatar-default.svg"
-            />
-          </div>
-          <p class="academics-user-email" id="academicsUserEmail"></p>
-          <button id="refreshAcademics" class="academics-refresh-button" type="button" aria-label="Refresh student and school photos">
-            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-          </button>
-        </header>
+        <div class="academics-shell">
+          <header class="academics-profile-header">
+            <div class="academics-profile-identity">
+              <div class="academics-photo-stack" aria-label="Student and school photos">
+                <img
+                  id="academicsSchoolPhoto"
+                  class="academics-school-photo"
+                  src="/icons/school-avatar-default.svg"
+                  alt="School photo"
+                  data-fallback-src="/icons/school-avatar-default.svg"
+                />
+                <img
+                  id="academicsStudentPhoto"
+                  class="academics-student-photo"
+                  src="/icons/student-avatar-default.svg"
+                  alt="Student photo"
+                  data-fallback-src="/icons/student-avatar-default.svg"
+                />
+              </div>
+              <div class="academics-profile-copy">
+                <h1>My Academics</h1>
+                <p class="academics-subtitle">Access your attendance, grades, report cards, fees, history, and timetable.</p>
+                <p class="academics-user-email" id="academicsUserEmail"></p>
+              </div>
+            </div>
+            <button
+              id="refreshAcademics"
+              class="academics-refresh-button"
+              type="button"
+              aria-label="Refresh student and school photos"
+              title="Refresh academic profile"
+            >
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            </button>
+          </header>
 
-        <section
-          class="academic-links-card"
-          id="academicsContainer"
-          aria-label="Academic records"
-        ></section>
+          <section
+            class="academic-links-card"
+            id="academicsContainer"
+            aria-label="Academic records"
+          ></section>
+        </div>
       </main>
     </div>
 
