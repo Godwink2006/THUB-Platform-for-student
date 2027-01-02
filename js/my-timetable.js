@@ -62,7 +62,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("refreshMyTimetable")?.addEventListener("click", () => {
     void initMyTimetable({ forceRefresh: true });
   });
-  void initMyTimetable();
+  const forceRefreshOnLoad =
+    new URLSearchParams(window.location.search).get("refresh") === "1";
+  void initMyTimetable({ forceRefresh: forceRefreshOnLoad });
 });
 
 async function initMyTimetable(options = {}) {

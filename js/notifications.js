@@ -88,6 +88,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function handleNotificationChange(payload) {
+    if (payload?.eventType === "DELETE") {
+      const deletedId = String(payload?.old?.id || "");
+      if (deletedId) {
+        notificationsRealtimeVersion += 1;
+        realtimeNotifications.delete(deletedId);
+        notificationsData = notificationsData.filter((item) => String(item.id) !== deletedId);
+        void saveNotificationsCache();
+        renderNotifications();
+        void window.refreshStudentNotificationBadge?.(userId);
+      }
+      return;
+    }
+
     const notification = payload?.new;
     const changedId = String(notification?.id || "");
     const existingIndex = notificationsData.findIndex((item) => String(item.id) === changedId);
@@ -124,6 +137,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         schema: "public",
         table: "notifications",
         filter: `user_id=eq.${targetUserId}`,
+      }, handleNotificationChange)
+      .on("postgres_changes", {
+        event: "DELETE",
+        schema: "public",
+        table: "notifications",
       }, handleNotificationChange)
       .subscribe((status, error) => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
@@ -174,6 +192,111 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  function getStudentNotificationMeta(item) {
+    const normalized = String(item?.type || "")
+      .trim()
+      .toLowerCase();
+    const text = `${item?.title || ""} ${item?.message || ""}`.toLowerCase();
+
+    if (normalized === "student_library_due_alert" || normalized === "library_due_alert") {
+      return {
+        label: text.includes("overdue") ? "Overdue book" : "Library due",
+        icon: "fa-book-open",
+        urgent: true,
+        href: "/html/books.html",
+        actionLabel: "Open Library",
+      };
+    }
+    if (normalized === "student_timetable_update" || normalized === "timetable_update") {
+      return {
+        label: "Timetable",
+        icon: "fa-table-cells",
+        urgent: false,
+        href: "/html/my-timetable.html?refresh=1",
+        actionLabel: "View Timetable",
+      };
+    }
+    if (normalized === "student_fee_due_reminder" || normalized === "parent_fee_due_reminder") {
+      return {
+        label: text.includes("exam") ? "Exam clearance" : "Fee reminder",
+        icon: "fa-file-invoice-dollar",
+        urgent: true,
+        href: "/html/my-fees.html",
+        actionLabel: "View Fees",
+      };
+    }
+    if (["report_card", "grade_sheet"].includes(normalized)) {
+      return {
+        label: normalized === "grade_sheet" ? "Grade sheet" : "Report card",
+        icon: "fa-file-lines",
+        urgent: false,
+        href: `/html/my-report-cards.html?type=${encodeURIComponent(normalized)}`,
+        actionLabel: `View ${normalized === "grade_sheet" ? "grade sheets" : "report cards"}`,
+      };
+    }
+    if (normalized === "academic" || normalized === "academic_bulk_student_summary" || normalized.includes("grade")) {
+      return {
+        label: "Grades",
+        icon: "fa-graduation-cap",
+        urgent: false,
+        href: "/html/my-grades.html",
+        actionLabel: "View Grades",
+      };
+    }
+    if (normalized.startsWith("attendance")) {
+      return {
+        label: normalized === "attendance_absent" ? "Absence" : "Attendance",
+        icon: "fa-calendar-check",
+        urgent: normalized === "attendance_absent" || text.includes("absent"),
+        href: "/html/my-attendance.html",
+        actionLabel: "View Attendance",
+      };
+    }
+    if (["fee", "fees", "finance", "financial"].includes(normalized)) {
+      return {
+        label: "Fees",
+        icon: "fa-wallet",
+        urgent: false,
+        href: "/html/my-fees.html",
+        actionLabel: "View Fees",
+      };
+    }
+    if (["library", "book", "books"].includes(normalized)) {
+      return {
+        label: "Library",
+        icon: "fa-book-open",
+        urgent: false,
+        href: "/html/books.html",
+        actionLabel: "Open Library",
+      };
+    }
+    if (normalized === "enrollment") {
+      return {
+        label: "Enrollment",
+        icon: "fa-user-graduate",
+        urgent: false,
+        href: "/html/academics.html",
+        actionLabel: "View Academics",
+      };
+    }
+    if (normalized.includes("announcement")) {
+      return {
+        label: "Announcement",
+        icon: "fa-bullhorn",
+        urgent: false,
+        href: "/html/dashboard.html",
+        actionLabel: "View Dashboard",
+      };
+    }
+    return {
+      label: "Alert",
+      icon: "fa-bell",
+      urgent: false,
+      href: "",
+      actionLabel: "",
+    };
+  }
+
   function renderNotifications() {
     markAllReadBtn.disabled = !notificationsData.some((item) => !item.is_read);
     nextBtn.hidden = !hasMoreNotifications;
@@ -191,16 +314,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     notificationList.innerHTML = filtered
-      .map((item) => `
-        <div data-id="${escapeHTML(item.id)}" class="notif-item ${item.is_read ? "is-read" : "is-unread"}">
+      .map((item) => {
+        const meta = getStudentNotificationMeta(item);
+        return `
+        <div data-id="${escapeHTML(item.id)}" class="notif-item ${item.is_read ? "is-read" : "is-unread"}${meta.urgent ? " is-urgent" : ""}">
           <div class="notif-item-content">
             <span class="notif-unread-dot" aria-hidden="true"></span>
             <div class="notif-item-copy">
+              <div class="notif-item-meta">
+                <span class="notif-type-badge${meta.urgent ? " is-urgent" : ""}">
+                  <i class="fa-solid ${escapeHTML(meta.icon)}" aria-hidden="true"></i>
+                  ${escapeHTML(meta.label)}
+                </span>
+                <span class="notif-item-time">${new Date(item.created_at).toLocaleString()}</span>
+              </div>
               <h4>${escapeHTML(item.title || "")}</h4>
               <p>${escapeHTML(item.message || "")}</p>
-              <span class="notif-item-time">${new Date(item.created_at).toLocaleString()}</span>
-              ${["report_card", "grade_sheet"].includes(item.type)
-                ? `<a class="notification-report-link" data-notification-id="${escapeHTML(item.id)}" href="/html/my-report-cards.html?type=${item.type}">View ${item.type === "grade_sheet" ? "grade sheets" : "report cards"}</a>`
+              ${meta.href && meta.actionLabel
+                ? `<a class="notification-report-link notification-action-link" data-notification-id="${escapeHTML(item.id)}" href="${escapeHTML(meta.href)}">${escapeHTML(meta.actionLabel)}</a>`
                 : ""}
             </div>
           </div>
@@ -211,7 +342,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             </button>
           </div>
         </div>
-      `)
+      `;
+      })
       .join("");
 
     notificationList.querySelectorAll(".notification-report-link").forEach((link) => {

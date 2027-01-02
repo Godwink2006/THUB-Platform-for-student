@@ -540,6 +540,65 @@ body.app-dark .notifications-next-button:hover:not(:disabled) {
   font-weight: 600;
 }
 
+.notif-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.notif-type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.notif-type-badge.is-urgent {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.notif-item.is-urgent {
+  box-shadow: inset 3px 0 #dc2626;
+}
+
+.notif-item.is-unread.is-urgent {
+  background: #fff7f7;
+}
+
+.notif-item.is-unread.is-urgent .notif-unread-dot {
+  background: #dc2626;
+}
+
 body.app-dark .notification-report-link {
   color: #93c5fd;
+}
+
+body.app-dark .notif-type-badge {
+  background: #1e3a8a;
+  color: #bfdbfe;
+}
+
+body.app-dark .notif-type-badge.is-urgent {
+  background: #451a1e;
+  color: #fca5a5;
+}
+
+body.app-dark .notif-item.is-urgent {
+  box-shadow: inset 3px 0 #f87171;
+}
+
+body.app-dark .notif-item.is-unread.is-urgent {
+  background: #2d1b1e;
+}
+
+body.app-dark .notif-item.is-unread.is-urgent .notif-unread-dot {
+  background: #f87171;
 }
